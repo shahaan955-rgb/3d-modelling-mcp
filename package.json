@@ -1,9 +1,9 @@
 {
   "name": "3d-modelling-mcp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A remote MCP server that generates basic 3D geometry as Wavefront OBJ files.",
+  "description": "AI-assisted procedural 3D scene builder MCP server exporting multi-part OBJ and MTL models.",
   "engines": {
     "node": ">=20"
   },
