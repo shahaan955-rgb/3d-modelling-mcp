@@ -1,49 +1,53 @@
-# 3d-modelling-mcp
+# 3D Modelling MCP
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/shahaan955-rgb/3d-modelling-mcp)
+A remote Model Context Protocol server for AI-assisted procedural 3D modelling. It turns a structured scene plan into a multi-part Wavefront OBJ model with a matching MTL material file.
 
-A small remote Model Context Protocol (MCP) server that generates simple 3D primitives as Wavefront OBJ text.
+## Main capability: build_3d_scene
+
+AI clients can create a complete object in one tool call by describing its parts. Each part supports:
+
+- Mesh types: cube, UV sphere, icosphere, cylinder, cone, torus and plane.
+- Position, rotation (degrees) and non-uniform scale.
+- Per-part colour and name.
+- Adjustable curved-mesh segments and rings; icosphere subdivision levels.
+- Up to 60 parts per scene, with a geometry face safety limit.
+
+The intended AI workflow is: plan the object's silhouette and proportions, decompose it into named components, choose geometry and material colours, then call `build_3d_scene` once. For example, a stylized vehicle can be assembled from a body, cabin, four wheels, windows, lights, bumpers and trim. A character can use separate torso, head, limbs, armour and accessories.
 
 ## Tools
 
-- `list_3d_tools` — lists the tools provided by this server.
-- `get_integration_status` — explains the current capabilities and limitations.
-- `create_obj_primitive` — generates a cube, pyramid, or octahedron and returns both OBJ text and a temporary downloadable `.obj` link.
+- `build_3d_scene` — build a complete multi-part model in one call.
+- `create_3d_primitive` — create one detailed primitive.
+- `list_3d_tools` — list available tools.
+- `get_integration_status` — explain capabilities and limitations.
 
-## Requirements
+## Downloads
 
-- Node.js 20 or newer
-- A host that can run a Node.js web service
+The model builder returns an OBJ link and a matching MTL link. Download both files and keep them in the same folder when importing the OBJ so the editor can load the colours/materials. Links are temporary (up to one hour) and are lost if the service restarts.
 
 ## Run locally
+
+Requires Node.js 20 or newer.
 
 ```bash
 npm install
 npm start
 ```
 
-The server listens on port `3000` by default, or on the port provided through the `PORT` environment variable.
+The server listens on port 3000 by default (or the `PORT` environment variable).
 
 ## Endpoints
 
-- `GET /health` — health check.
+- `GET /health` — health and version check.
 - `/mcp` — Streamable HTTP MCP endpoint.
-- `/models/:file` — temporary OBJ downloads created by `create_obj_primitive`.
+- `GET /models/:id.obj` and `GET /models/:id.mtl` — temporary model downloads.
 
-## Deployment
+## Render deployment
 
-Use the **Deploy to Render** button above, or open the Render Dashboard and choose **New → Blueprint**, then connect this repository. Render reads the root-level `render.yaml` file. Review the proposed service and choose **Deploy Blueprint** to start deployment.
+The root `render.yaml` configures a Node web service with `npm install`, `npm start`, and `/health` as its health check. The connected Render service is configured for automatic deployment from `main`.
 
-The Blueprint configures a free Node.js web service with `npm install`, `npm start`, and `/health` health checks.
+## Important limitations
 
-## Model downloads
+This is a procedural mesh generator, not Blender running remotely and not a neural text-to-3D model. The AI client must translate the user's prompt into a structured list of parts and transforms. It can produce useful stylized and hard-surface assets, but it does not provide sculpting brushes, texture painting, UV unwrapping, rigging, animation, physics, photorealistic material maps or automatic topology repair.
 
-Generated OBJ download links are kept in the running service's memory for up to one hour. The service retains at most 50 generated files and removes older entries as needed. If a link expires or the service restarts, generate the model again.
-
-After downloading the `.obj` file to your phone, import it manually into a 3D editor that supports OBJ. This server does not remotely operate the editor's buttons, sculpting tools, or scene controls.
-
-## Limitations
-
-This server generates geometry data; it does not directly control or edit a separate Android 3D modelling app. Import the generated OBJ into an app that supports OBJ files.
-
-A reachable MCP URL does not guarantee that a particular AI app can connect to it. The client must support remote MCP servers and the server's transport and authentication requirements. Gemini Android app support and account eligibility must be checked separately.
+It exports OBJ/MTL only. It does not directly control the buttons or scene of a separate Android 3D modelling app. Import the downloaded OBJ manually into an editor that supports OBJ/MTL. A working MCP URL also does not guarantee that a given AI app supports remote MCP or that the user's account is eligible to connect it.
