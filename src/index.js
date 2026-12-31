@@ -26,7 +26,8 @@ function storeModel(objText) {
 }
 
 function publicBaseUrl() {
-  return (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || "https://threed-modelling-mcp.onrender.com").replace(/\\/$/, "");
+  const base = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || "https://threed-modelling-mcp.onrender.com";
+  return base.endsWith("/") ? base.slice(0, -1) : base;
 }
 
 function toObj(vertices, faces) {
@@ -93,9 +94,9 @@ function makeMcpServer() {
       return {
         content: [{
           type: "text",
-          text: "Generated " + kind + " (size " + size + ") as a Wavefront OBJ model.\\n" +
+          text: "Generated " + kind + " (size " + size + ") as a Wavefront OBJ model.\n" +
             "Download and import this file into your 3D editor: " + downloadUrl +
-            "\\n\\nOBJ data:\\n" + objText
+            "\n\nOBJ data:\n" + objText
         }]
       };
     }
@@ -109,11 +110,13 @@ app.get("/health", (_req, res) => {
 });
 
 app.get("/models/:file", (req, res) => {
-  const match = /^([0-9a-f-]{36})\\.obj$/i.exec(req.params.file);
-  if (!match) return res.status(404).send("Model not found");
-  const model = generatedModels.get(match[1]);
+  const filename = req.params.file;
+  if (!filename.endsWith(".obj")) return res.status(404).send("Model not found");
+  const modelId = filename.slice(0, -4);
+  if (!/^[0-9a-f-]{36}$/i.test(modelId)) return res.status(404).send("Model not found");
+  const model = generatedModels.get(modelId);
   if (!model || Date.now() - model.createdAt > MODEL_TTL_MS) {
-    generatedModels.delete(match[1]);
+    generatedModels.delete(modelId);
     return res.status(404).send("This model link has expired. Generate the model again.");
   }
   res.setHeader("Content-Type", "model/obj; charset=utf-8");
