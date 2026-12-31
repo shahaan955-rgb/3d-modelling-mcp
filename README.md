@@ -8,7 +8,7 @@ A small remote Model Context Protocol (MCP) server that generates simple 3D prim
 
 - `list_3d_tools` — lists the tools provided by this server.
 - `get_integration_status` — explains the current capabilities and limitations.
-- `create_obj_primitive` — generates a cube, pyramid, or octahedron as OBJ text.
+- `create_obj_primitive` — generates a cube, pyramid, or octahedron and returns both OBJ text and a temporary downloadable `.obj` link.
 
 ## Requirements
 
@@ -28,12 +28,19 @@ The server listens on port `3000` by default, or on the port provided through th
 
 - `GET /health` — health check.
 - `/mcp` — Streamable HTTP MCP endpoint.
+- `/models/:file` — temporary OBJ downloads created by `create_obj_primitive`.
 
 ## Deployment
 
 Use the **Deploy to Render** button above, or open the Render Dashboard and choose **New → Blueprint**, then connect this repository. Render reads the root-level `render.yaml` file. Review the proposed service and choose **Deploy Blueprint** to start deployment.
 
 The Blueprint configures a free Node.js web service with `npm install`, `npm start`, and `/health` health checks.
+
+## Model downloads
+
+Generated OBJ download links are kept in the running service's memory for up to one hour. The service retains at most 50 generated files and removes older entries as needed. If a link expires or the service restarts, generate the model again.
+
+After downloading the `.obj` file to your phone, import it manually into a 3D editor that supports OBJ. This server does not remotely operate the editor's buttons, sculpting tools, or scene controls.
 
 ## Limitations
 
