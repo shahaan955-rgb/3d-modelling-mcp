@@ -1,5 +1,4 @@
 import express from "express";
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
@@ -83,8 +82,10 @@ app.get("/health", (_req, res) => {
 
 app.all("/mcp", async (req, res) => {
   const server = makeMcpServer();
+  // Stateless mode: a fresh transport is created for each HTTP request.
+  // This avoids issuing a session ID that cannot be recovered by the next request.
   const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: () => randomUUID()
+    sessionIdGenerator: undefined
   });
 
   res.on("close", () => {
