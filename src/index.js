@@ -1,10 +1,33 @@
 import express from "express";
+import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// Generated files are kept temporarily so users can download them after an MCP call.
+const generatedModels = new Map();
+const MODEL_TTL_MS = 60 * 60 * 1000;
+const MAX_STORED_MODELS = 50;
+
+function storeModel(objText) {
+  const now = Date.now();
+  for (const [id, model] of generatedModels) {
+    if (now - model.createdAt > MODEL_TTL_MS) generatedModels.delete(id);
+  }
+  while (generatedModels.size >= MAX_STORED_MODELS) {
+    generatedModels.delete(generatedModels.keys().next().value);
+  }
+  const id = randomUUID();
+  generatedModels.set(id, { objText, createdAt: now });
+  return id;
+}
+
+function publicBaseUrl() {
+  return (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || "https://threed-modelling-mcp.onrender.com").replace(/\\/$/, "");
+}
 
 function toObj(vertices, faces) {
   return [
@@ -64,10 +87,15 @@ function makeMcpServer() {
     },
     async ({ kind, size }) => {
       const generators = { cube, pyramid, octahedron };
+      const objText = generators[kind](size);
+      const modelId = storeModel(objText);
+      const downloadUrl = publicBaseUrl() + "/models/" + modelId + ".obj";
       return {
         content: [{
           type: "text",
-          text: `Generated ${kind} (size ${size}) in Wavefront OBJ format:\n\n${generators[kind](size)}`
+          text: "Generated " + kind + " (size " + size + ") as a Wavefront OBJ model.\\n" +
+            "Download and import this file into your 3D editor: " + downloadUrl +
+            "\\n\\nOBJ data:\\n" + objText
         }]
       };
     }
@@ -78,6 +106,20 @@ function makeMcpServer() {
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "3d-modelling-mcp" });
+});
+
+app.get("/models/:file", (req, res) => {
+  const match = /^([0-9a-f-]{36})\\.obj$/i.exec(req.params.file);
+  if (!match) return res.status(404).send("Model not found");
+  const model = generatedModels.get(match[1]);
+  if (!model || Date.now() - model.createdAt > MODEL_TTL_MS) {
+    generatedModels.delete(match[1]);
+    return res.status(404).send("This model link has expired. Generate the model again.");
+  }
+  res.setHeader("Content-Type", "model/obj; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="3d-model.obj"');
+  res.setHeader("Cache-Control", "no-store");
+  return res.send(model.objText);
 });
 
 app.all("/mcp", async (req, res) => {
