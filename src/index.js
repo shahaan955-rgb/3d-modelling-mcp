@@ -75,13 +75,13 @@ function makeMcpServer() {
   server.tool("get_integration_status", "Explain this server's current capabilities and limitations.", {}, async () => ({
     content: [{
       type: "text",
-      text: "This server generates basic Wavefront OBJ geometry. It does not directly control another Android app. Import generated OBJ text into a compatible 3D editor."
+      text: "This server generates basic Wavefront OBJ geometry and temporary downloadable .obj files. Download a generated file and import it manually into a compatible 3D editor. It does not directly control another Android app."
     }]
   }));
 
   server.tool(
     "create_obj_primitive",
-    "Generate a cube, pyramid, or octahedron as Wavefront OBJ text.",
+    "Generate a cube, pyramid, or octahedron as Wavefront OBJ text and provide a temporary downloadable .obj file.",
     {
       kind: z.enum(["cube", "pyramid", "octahedron"]),
       size: z.number().positive().max(100).default(2)
