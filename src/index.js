@@ -14,7 +14,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.static("public", { maxAge: "1h", fallthrough: true }));
 const generatedModels = new Map();
 const MODEL_TTL_MS = 60 * 60 * 1000;
-const MAX_STORED_MODELS = 8;
+const MAX_STORED_MODELS = 2;
 const MAX_FACES = 180000;
 const MAX_PARTS = 180;
 
