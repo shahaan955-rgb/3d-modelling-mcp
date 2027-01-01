@@ -179,7 +179,7 @@ const partSchema=z.object({
 });
 function makeMcpServer() {
   const base=publicBaseUrl();
-  const server=new McpServer({name:"morphix",title:"MORPHIX — AI 3D Model Engine",version:"1.2.0",description:"AI-first procedural 3D modelling engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
+  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.2.0",description:"AI-first procedural 3D modelling engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
   server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_ai_modeling_guide, get_integration_status. MORPHIX exposes its name and logo through MCP server metadata when the client supports server icons. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX (AI 3D Model Engine) creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials with a geometry-derived SVG preview. It is not a Blender runtime or neural text-to-3D system. AI clients should call get_ai_modeling_guide first, then use create_model for presets or build_3d_scene for custom part plans."}]}));
 
