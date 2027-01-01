@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import { createPresetParts, MODEL_TYPES } from "./model-library.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -99,6 +100,41 @@ function colorHex(c) {
   return /^#[0-9a-fA-F]{6}$/.test(value)?value:"#9aa4b2";
 }
 function hexRgb(hex) { return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255); }
+
+function renderPreviewSvg(parts, title="3D model") {
+  const faces=[];
+  for (const part of parts) {
+    const m=makePartMesh(part);
+    for (const face of m.faces) {
+      const points=face.map(index=>transformPoint(m.vertices[index-1],part));
+      if(points.length<3) continue;
+      const projected=points.map(([x,y,z])=>({x:(x-z)*0.8660254,y:(x+z)*0.5-y*1.15,depth:x+y+z}));
+      const a=points[0],b=points[1],c=points[2];
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+      const normal=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];
+      const len=Math.hypot(...normal)||1;
+      const light=Math.max(0.28,Math.min(1,0.55+0.45*Math.abs((normal[0]*0.35+normal[1]*0.8+normal[2]*0.45)/len)));
+      const rgb=hexRgb(colorHex(part.color)).map(v=>Math.round(v*255*light));
+      faces.push({projected,depth:projected.reduce((sum,p)=>sum+p.depth,0)/projected.length,fill:"rgb("+rgb.join(",")+")"});
+    }
+  }
+  if(!faces.length) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><text x="20" y="40">No geometry</text></svg>';
+  const all=faces.flatMap(f=>f.projected);
+  const minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x));
+  const minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y));
+  const width=Math.max(0.001,maxX-minX),height=Math.max(0.001,maxY-minY);
+  const scale=Math.min(540/width,360/height);
+  const ox=320-(minX+maxX)*scale/2,oy=235-(minY+maxY)*scale/2;
+  faces.sort((a,b)=>a.depth-b.depth);
+  const polygons=faces.map(f=>{
+    const pts=f.projected.map(p=>(ox+p.x*scale).toFixed(2)+","+(oy+p.y*scale).toFixed(2)).join(" ");
+    return '<polygon points="'+pts+'" fill="'+f.fill+'" stroke="#202733" stroke-opacity=".48" stroke-width=".8" stroke-linejoin="round"/>';
+  }).join("");
+  const safeTitle=String(title).replace(/[<>&"]/g,"").slice(0,80);
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7f9fc"/><stop offset="1" stop-color="#dce3ed"/></linearGradient></defs><rect width="640" height="480" rx="18" fill="url(#bg)"/><ellipse cx="320" cy="405" rx="190" ry="22" fill="#7d8999" opacity=".18"/>'+polygons+'<text x="24" y="34" font-family="Arial,sans-serif" font-size="16" fill="#344054">'+safeTitle+'</text></svg>';
+}
+
 function buildScene(name, parts) {
   if(!parts.length)throw new Error("Add at least one part.");
   if(parts.length>60)throw new Error("A scene can contain at most 60 parts.");
@@ -116,7 +152,7 @@ function buildScene(name, parts) {
     offset+=m.vertices.length;
     mtl.push("newmtl "+matName,"Ka 0.08 0.08 0.08","Kd "+rgb.map(n=>n.toFixed(4)).join(" "),"Ks 0.18 0.18 0.18","Ns 32","illum 2","");
   });
-  return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",stats:{parts:parts.length,vertices:offset,faces:faceCount}};
+  return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",previewSvg:renderPreviewSvg(parts,name),stats:{parts:parts.length,vertices:offset,faces:faceCount}};
 }
 const partSchema=z.object({
   name:z.string().max(48).optional(),
@@ -136,8 +172,27 @@ const partSchema=z.object({
 });
 function makeMcpServer() {
   const server=new McpServer({name:"3d-modelling-mcp",version:"1.0.0"});
-  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, get_integration_status. build_3d_scene creates multi-part coloured OBJ+MTL assets with transforms and adjustable mesh detail."}]}));
-  server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"This MCP server creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials. AI clients should decompose a requested object into named mesh parts, choose proportions, transforms and colours, then call build_3d_scene once. Import the downloaded OBJ into an editor that supports OBJ/MTL. It does not directly control Blender or another installed Android app; no app API/plugin has been configured."}]}));
+  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_integration_status. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
+  server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"This MCP server creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials. It includes preset generators for common objects and a geometry-derived SVG preview. It is not currently a Blender runtime or neural text-to-3D system; AI clients can use create_model for presets or build_3d_scene for custom part plans."}]}));
+
+  server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
+    content:[{type:"text",text:"Available model types: "+MODEL_TYPES.join(", ")+". Use create_model with a model_type and detail level. Presets create actual multi-part geometry; use build_3d_scene for custom assemblies."}]
+  }));
+  server.tool("create_model","Create a complete predefined multi-part 3D object in one call. Supports laptops, cars, sports cars, chairs, tables, mugs, bottles, houses, trees, flowers, robots, monsters, phones, monitors, keyboards, mice, headphones, lamps, sofas, beds, bookshelves, rockets, airplanes and bicycles. Returns OBJ, MTL and a geometry-derived SVG preview.",{
+    model_type:z.string().min(2).max(40),
+    detail:z.enum(["low","medium","high"]).default("medium"),
+    name:z.string().max(80).optional()
+  },async({model_type,detail,name})=>{
+    try {
+      const parts=createPresetParts(model_type,detail);
+      const modelName=name||model_type;
+      const result=buildScene(modelName,parts);
+      const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
+      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\\nComponents: "+result.stats.parts+"\\nVertices: "+result.stats.vertices+"\\nFaces: "+result.stats.faces+"\\n\\nOBJ: "+base+".obj\\nMTL: "+base+".mtl\\nActual geometry preview: "+base+".svg\\n\\nThe SVG preview is rendered from the generated mesh geometry. Download the OBJ and MTL together."}]};
+    } catch(error) {
+      return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
+    }
+  });
   server.tool("create_3d_primitive","Create one detailed primitive mesh and return downloadable OBJ and MTL files.",{
     primitive:partSchema.shape.primitive,
     name:z.string().max(48).optional(),
@@ -150,7 +205,7 @@ function makeMcpServer() {
   },async(args)=>{
     const result=buildScene(args.name||args.primitive,[{...args,position:[0,0,0]}]);
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
+    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nPreview: "+base+".svg\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
   });
   server.tool("build_3d_scene","Build a complete multi-part 3D model in ONE call. For a detailed object, plan its silhouette and components, then create 5–40 named parts using cubes, spheres, ico_spheres, cylinders, cones, toruses and planes. Set each part's position, rotation in degrees, scale and colour. Use higher segments/rings for curved hero parts and lower values for small details. The server assembles all geometry into one OBJ and matching MTL material file. This is procedural mesh construction, not a neural text-to-3D model or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
@@ -158,22 +213,22 @@ function makeMcpServer() {
   },async({name,parts})=>{
     try{
       const result=buildScene(name,parts),id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Materials and colours are defined in the MTL. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
+      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\nPreview: "+base+".svg\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Materials and colours are defined in the MTL. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]}};
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"3d-modelling-mcp",version:"1.0.0",tools:["build_3d_scene","create_3d_primitive"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"3d-modelling-mcp",version:"1.1.0",tools:["build_3d_scene","create_3d_primitive","create_model","list_model_types"]}));
 app.get("/models/:file", (req,res)=>{
-  const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl)$/i);
+  const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg)$/i);
   if(!match)return res.status(404).send("Model not found");
   const item=generatedModels.get(match[1]);
   if(!item||Date.now()-item.createdAt>MODEL_TTL_MS){generatedModels.delete(match[1]);return res.status(404).send("Model link expired. Generate the model again.");}
   const ext=match[2].toLowerCase();
-  res.setHeader("Content-Type",ext==="obj"?"text/plain; charset=utf-8":"text/plain; charset=utf-8");
+  res.setHeader("Content-Type",ext==="svg"?"image/svg+xml; charset=utf-8":"text/plain; charset=utf-8");
   res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
   res.setHeader("Cache-Control","no-store");
-  return res.send((ext==="obj"?item.objText:item.mtlText).replace("MODEL_MATERIALS.mtl",match[1]+".mtl"));
+  return res.send((ext==="obj"?item.objText:ext==="mtl"?item.mtlText:item.previewSvg).replace("MODEL_MATERIALS.mtl",match[1]+".mtl"));
 });
 app.all("/mcp",async(req,res)=>{
   const server=makeMcpServer(),transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
