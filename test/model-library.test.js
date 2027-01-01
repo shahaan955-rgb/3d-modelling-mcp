@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPresetParts, MODEL_TYPES } from "../src/model-library.js";
+import { createPresetParts, MODEL_TYPES, resolvePresetType } from "../src/model-library.js";
 
 test("preset catalogue contains a useful range of object types", () => {
   assert.ok(MODEL_TYPES.length >= 20);
@@ -100,4 +100,21 @@ test("AI-first appliance presets contain their defining assemblies",()=>{
   const washerNames=new Set(washer.map(part=>part.name));
   for(const name of ["washer_outer_cabinet","washer_door_outer_ring","washer_door_glass","washer_inner_drum","detergent_drawer"])
     assert.ok(washerNames.has(name),"missing washing machine component: "+name);
+});
+
+test("AI natural-language asset routing resolves common object names and respects explicit types",()=>{
+  const cases=[
+    ["Design a portable desert air cooler with a blue cabinet","air_cooler"],
+    ["Create a water dispenser with two taps","water_cooler"],
+    ["Build a modern house with a gabled roof","house"],
+    ["Make a two-door fridge","refrigerator"],
+    ["Create a front load washer","washing_machine"],
+    ["Design a premium mobile phone","smartphone"],
+    ["Make me a thin laptop","laptop"],
+    ["Create an ergonomic office chair","chair"]
+  ];
+  for(const [prompt,expected] of cases)
+    assert.equal(resolvePresetType(prompt),expected,prompt);
+  assert.equal(resolvePresetType("a custom castle with towers"),null);
+  assert.equal(resolvePresetType("a custom castle","air_cooler"),"air_cooler");
 });
