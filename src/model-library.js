@@ -5,8 +5,25 @@ const C = {
   yellow: "#e8c34a", green: "#4e9364", brown: "#80583d", wood: "#a8794f",
   glass: "#75b9d8", gray: "#747f8c", pink: "#d982a6", purple: "#8059b5"
 };
-const part = (parts, primitive, name, position, scale, color, extra={}) =>
-  parts.push({primitive,name,position,scale,color,...extra});
+function inferAssemblyGroup(name) {
+  const value=String(name||"").toLowerCase();
+  if(/roof|chimney|gutter|tile/.test(value)) return "Architecture/Roof";
+  if(/window|glazing|glass|mullion|shutter/.test(value)) return "Architecture/Windows";
+  if(/door|porch|entry|step|sconce|knob/.test(value)) return "Architecture/Entry";
+  if(/wall|foundation|slab|pier|header|floor|column|canopy/.test(value)) return "Architecture/Structure";
+  if(/fan|air_|air-|cooling|louver|intake|reservoir|water_|water-|caster|compressor/.test(value)) return "Appliance/Airflow-Water";
+  if(/fridge|freezer|refrigerator|shelf|bin|condenser/.test(value)) return "Appliance/Storage";
+  if(/washer|drum|detergent|porthole|cycle/.test(value)) return "Appliance/Washing";
+  if(/key|keyboard|touchpad|screen|display|camera|sensor|monitor|phone/.test(value)) return "Electronics/Controls";
+  if(/hinge|chassis|aluminium|aluminum|screw|port|speaker|vent|foot/.test(value)) return "Electronics/Body";
+  if(/wheel|tire|engine|bumper|spoiler|fuselage|wing|handlebar|frame/.test(value)) return "Transport/Assembly";
+  if(/seat|backrest|cushion|pillow|mattress|tabletop|leg|drawer|arm|shelf/.test(value)) return "Furniture/Assembly";
+  return "General/Details";
+}
+const part = (parts, primitive, name, position, scale, color, extra={}) => {
+  const group=extra.group||inferAssemblyGroup(name);
+  parts.push({primitive,name,position,scale,color,...(group?{group}:{}),...extra});
+};
 const box = (p,n,pos,scale,color,extra={}) => part(p,"cube",n,pos,scale,color,Array.isArray(extra)?{rotation:extra}:extra);
 const cyl = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cylinder",n,pos,scale,color,{rotation,...extra});
