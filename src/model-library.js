@@ -232,12 +232,12 @@ function house(p, detail="medium", options={}) {
       roundedBox(p,"front_window_shutter_"+x+"_"+side,[x+side*0.47,1.38,front+0.015],[0.13,0.82,0.08],"#76533e",0.018,3);
     roundedBox(p,"front_window_sill_"+x,[x,0.93,front+0.07],[0.9,0.08,0.18],"#b1a99e",0.018,3);
   }
-  // Side facade glazing and wall accents.
+  // Side facade glazing fits into the split wall opening rather than sitting on a solid wall.
   for(const side of [-1,1]) {
-    roundedBox(p,"side_window_frame_"+side,[side*1.415,1.37,0.12],[0.10,0.76,0.82],trim,0.03,4);
-    roundedBox(p,"side_window_glass_"+side,[side*1.47,1.37,0.12],[0.018,0.62,0.68],windowGlass,0.018,3);
-    roundedBox(p,"side_window_mullion_"+side,[side*1.485,1.37,0.12],[0.02,0.62,0.035],trim,0.006,2);
-    roundedBox(p,"side_window_sill_"+side,[side*1.45,0.96,0.12],[0.14,0.07,0.92],"#b1a99e",0.015,3);
+    roundedBox(p,"side_window_frame_"+side,[side*1.415,1.37,0],[0.10,0.76,0.82],trim,0.03,4);
+    roundedBox(p,"side_window_glass_"+side,[side*1.47,1.37,0],[0.018,0.62,0.68],windowGlass,0.018,3);
+    roundedBox(p,"side_window_mullion_"+side,[side*1.485,1.37,0],[0.02,0.62,0.035],trim,0.006,2);
+    roundedBox(p,"side_window_sill_"+side,[side*1.45,0.96,0],[0.14,0.07,0.92],"#b1a99e",0.015,3);
   }
   // Gabled roof panels, fascia, ridge, eaves and rain gutters.
   for(const side of [-1,1]) {
@@ -250,8 +250,8 @@ function house(p, detail="medium", options={}) {
     const rows=high?4:2, cols=high?7:4;
     for(const side of [-1,1]) for(let row=0;row<rows;row++) for(let col=0;col<cols;col++) {
       roundedBox(p,"roof_tile_"+side+"_"+row+"_"+col,
-        [side*(0.23+col*0.16),2.68-row*0.13,-1.05+col*0.035],
-        [0.28,0.018,0.53],side<0?"#985047":"#7d3b35",0.012,2,
+        [side*(0.23+row*0.24),2.68-row*0.13,-1.05+col*(2.1/Math.max(1,cols-1))],
+        [0.30,0.018,0.27],side<0?"#985047":"#7d3b35",0.012,2,
         {rotation:[0,0,side*34]});
     }
   }
