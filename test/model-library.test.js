@@ -95,7 +95,7 @@ test("AI-first appliance presets contain their defining assemblies",()=>{
   for(const name of ["water_bottle","water_tap_-0_2","water_tap_0_2","drip_tray_frame","lower_storage_door"])
     assert.ok(waterNames.has(name),"missing water cooler component: "+name);
   const fridgeNames=new Set(fridge.map(part=>part.name));
-  for(const name of ["upper_fresh_food_door","lower_freezer_door","door_vertical_handle_-0_59","interior_shelf_-0_2"])
+  for(const name of ["upper_fresh_food_door","lower_freezer_door","door_vertical_handle_-0_59","interior_shelf_-0_22"])
     assert.ok(fridgeNames.has(name),"missing refrigerator component: "+name);
   const washerNames=new Set(washer.map(part=>part.name));
   for(const name of ["washer_outer_cabinet","washer_door_outer_ring","washer_door_glass","washer_inner_drum","detergent_drawer"])
