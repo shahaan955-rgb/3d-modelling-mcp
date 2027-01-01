@@ -175,10 +175,27 @@ const partSchema=z.object({
   subdivisions:z.number().int().min(0).max(4).optional()
 });
 function makeMcpServer() {
-  const server=new McpServer({name:"3d-modelling-mcp",version:"1.1.0"});
-  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_integration_status. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
-  server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"This MCP server creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials. It includes preset generators for common objects and a geometry-derived SVG preview. It is not currently a Blender runtime or neural text-to-3D system; AI clients can use create_model for presets or build_3d_scene for custom part plans."}]}));
+  const base=publicBaseUrl();
+  const server=new McpServer({name:"morphix",title:"MORPHIX — AI 3D Model Engine",version:"1.2.0",description:"AI-first procedural 3D modelling engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
+  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_ai_modeling_guide, get_integration_status. MORPHIX exposes its name and logo through MCP server metadata when the client supports server icons. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
+  server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX (AI 3D Model Engine) creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials with a geometry-derived SVG preview. It is not a Blender runtime or neural text-to-3D system. AI clients should call get_ai_modeling_guide first, then use create_model for presets or build_3d_scene for custom part plans."}]}));
 
+  server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
+    content:[{type:"text",text:[
+      "MORPHIX AI MODELLING PLAYBOOK",
+      "1. Understand the brief: identify object category, intended use, style, camera view, proportions, primary materials and must-have details. Do not invent hidden details when unspecified.",
+      "2. Plan before building: define overall dimensions and axes; establish a clear silhouette; split the asset into named components; plan each part position, rotation, scale, primitive, colour and resolution.",
+      "3. Build in layers: primary silhouette first, secondary structures second, functional details third, accents last. Keep symmetry deliberate. Avoid floating parts, intersections, duplicates and inconsistent scale.",
+      "4. Geometry choices: cubes for hard-surface blocks, cylinders for shafts and wheels, toruses for rings, spheres or ico_spheres for rounded forms, cones for tapered forms and planes for flat panels. Use higher segments/rings on prominent curves.",
+      "5. Detail strategy: add purposeful seams, panel breaks, buttons, vents, handles, hinges, trim and layered surfaces where appropriate. Avoid random decoration.",
+      "6. Materials: use coherent per-part colours and functional names. OBJ/MTL currently carries basic diffuse colour and simple specular values; it does not yet provide physically based metallic/roughness maps, texture maps, HDRI lighting or true reflections.",
+      "7. Quality budget: stay within 60 parts and 180,000 faces. Spend detail on hero components. Check proportions, symmetry, contact points, scale, naming and silhouette before building.",
+      "8. Validate and iterate: inspect the returned SVG preview and geometry counts. Revise the plan if the silhouette or proportions are wrong. SVG is a lightweight geometry preview, not a photorealistic render.",
+      "9. Deliver the OBJ and matching MTL together with the SVG preview, and clearly state any approximations.",
+      "Recommended sequence: get_ai_modeling_guide → list_model_types (if relevant) → create_model for a close preset or build_3d_scene for a custom design → inspect preview → revise.",
+      "Current limits: primitive-based procedural meshes, 60 parts, 180,000 faces, OBJ/MTL and temporary SVG previews. No native Blender runtime, sculpting, UVs, texture painting, rigging, animation, GLB, STL or BLEND export yet."
+    ].join("\n")}]
+  }));
   server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
     content:[{type:"text",text:"Available model types: "+MODEL_TYPES.join(", ")+". Use create_model with a model_type and detail level. Presets create actual multi-part geometry; use build_3d_scene for custom assemblies."}]
   }));
@@ -222,7 +239,7 @@ function makeMcpServer() {
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"3d-modelling-mcp",version:"1.1.0",tools:["build_3d_scene","create_3d_primitive","create_model","list_model_types"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.2.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","list_model_types"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg)$/i);
   if(!match)return res.status(404).send("Model not found");
@@ -241,4 +258,4 @@ app.all("/mcp",async(req,res)=>{
   catch(error){console.error("MCP request failed:",error);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("3d-modelling-mcp v1.1.0 listening on "+port));
+app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.2.0 listening on "+port));
