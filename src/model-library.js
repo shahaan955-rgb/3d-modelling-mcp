@@ -137,7 +137,7 @@ function monitor(p) {
 }
 function keyboard(p,d) {
   box(p,"keyboard_base",[0,.08,0],[2.6,.16,1],C.dark);
-  const rows=d==="low"?3:5, cols=d==="low"?8:12;
+  const rows=d==="low"?3:d==="high"?5:4, cols=d==="low"?8:10;
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)
     box(p,"key_"+r+"_"+c,[-1.08+c*2.16/(cols-1),.18,-.35+r*.17],[.14,.07,.12],C.gray);
   box(p,"spacebar",[0,.18,.42],[.85,.07,.12],C.silver);
