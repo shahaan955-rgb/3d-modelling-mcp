@@ -16,7 +16,8 @@ for (const type of MODEL_TYPES) {
       assert.ok(parts.length>0 && parts.length<=180, type+" exceeds component limit at "+detail);
       const componentNames=parts.map(part=>part.name);
       assert.equal(new Set(componentNames).size,componentNames.length,type+" has duplicate component names at "+detail);
-      assert.ok(componentNames.every(name=>typeof name==="string" && name.length>0),type+" has unnamed components at "+detail);\n      assert.ok(parts.every(part=>typeof part.group==="string" && part.group.length>0),type+" has ungrouped components at "+detail);
+      assert.ok(componentNames.every(name=>typeof name==="string" && name.length>0),type+" has unnamed components at "+detail);
+      assert.ok(parts.every(part=>typeof part.group==="string" && part.group.length>0),type+" has ungrouped components at "+detail);
       for (const p of parts) {
         assert.ok(["cube","rounded_box","sphere","ico_sphere","cylinder","cone","torus","plane"].includes(p.primitive));
         assert.equal(p.position.length,3);
