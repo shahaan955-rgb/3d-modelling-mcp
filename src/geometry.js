@@ -1,0 +1,196 @@
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function samplesForAxis(halfExtent, radius, bevelSegments) {
+  const core = Math.max(0, halfExtent - radius);
+  const values = [];
+  const add = value => {
+    if (!values.some(existing => Math.abs(existing - value) < 1e-9)) values.push(value);
+  };
+  for (let i = 0; i <= bevelSegments; i++) {
+    add(-halfExtent + (core + halfExtent) * i / bevelSegments);
+  }
+  add(-core);
+  add(0);
+  add(core);
+  for (let i = 0; i <= bevelSegments; i++) {
+    add(core + (halfExtent - core) * i / bevelSegments);
+  }
+  return values.sort((a, b) => a - b);
+}
+
+/**
+ * Build a closed, bevelled cuboid. Dimensions are expressed in local model units.
+ * Faces share vertices, so the GLB normal builder can produce smooth bevels.
+ */
+export function roundedBoxMesh(width = 1, height = 1, depth = 1, radius = 0.04, bevelSegments = 3) {
+  const dimensions = [width, height, depth].map(value => Number(value));
+  if (!dimensions.every(value => Number.isFinite(value) && value > 0)) {
+    throw new Error("Rounded-box dimensions must be finite positive numbers.");
+  }
+
+  const half = dimensions.map(value => value / 2);
+  const maxRadius = Math.min(...half) * 0.48;
+  const bevel = clamp(Number(radius) || 0, 0, maxRadius);
+  const segments = Math.round(clamp(Number(bevelSegments) || 3, 1, 8));
+  const core = half.map(value => value - bevel);
+  const axes = half.map(value => samplesForAxis(value, bevel, segments));
+  const vertices = [];
+  const faces = [];
+  const lookup = new Map();
+
+  const roundedPoint = point => {
+    const inner = point.map((value, axis) => clamp(value, -core[axis], core[axis]));
+    const delta = point.map((value, axis) => value - inner[axis]);
+    const length = Math.hypot(...delta);
+    if (length < 1e-10 || bevel === 0) return point;
+    return inner.map((value, axis) => value + delta[axis] / length * bevel);
+  };
+
+  const vertexIndex = point => {
+    const rounded = roundedPoint(point);
+    const key = rounded.map(value => value.toFixed(8)).join(",");
+    if (lookup.has(key)) return lookup.get(key);
+    vertices.push(rounded);
+    const index = vertices.length;
+    lookup.set(key, index);
+    return index;
+  };
+
+  for (let fixedAxis = 0; fixedAxis < 3; fixedAxis++) {
+    const uAxis = (fixedAxis + 1) % 3;
+    const vAxis = (fixedAxis + 2) % 3;
+    for (const sign of [-1, 1]) {
+      const grid = [];
+      for (let v = 0; v < axes[vAxis].length; v++) {
+        const row = [];
+        for (let u = 0; u < axes[uAxis].length; u++) {
+          const point = [0, 0, 0];
+          point[fixedAxis] = sign * half[fixedAxis];
+          point[uAxis] = axes[uAxis][u];
+          point[vAxis] = axes[vAxis][v];
+          row.push(vertexIndex(point));
+        }
+        grid.push(row);
+      }
+
+      for (let v = 0; v < grid.length - 1; v++) {
+        for (let u = 0; u < grid[v].length - 1; u++) {
+          let face = [grid[v][u], grid[v][u + 1], grid[v + 1][u + 1], grid[v + 1][u]];
+          const a = vertices[face[0] - 1];
+          const b = vertices[face[1] - 1];
+          const c = vertices[face[2] - 1];
+          const ab = b.map((value, i) => value - a[i]);
+          const ac = c.map((value, i) => value - a[i]);
+          const normal = [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0]
+          ];
+          const center = face.reduce((sum, index) => {
+            const point = vertices[index - 1];
+            return sum.map((value, i) => value + point[i] / face.length);
+          }, [0, 0, 0]);
+          if (normal.reduce((sum, value, i) => sum + value * center[i], 0) < 0) {
+            face = face.reverse();
+          }
+          faces.push(face);
+        }
+      }
+    }
+  }
+
+  return { vertices, faces };
+}
+
+/** Return structural and geometric diagnostics without mutating the mesh. */
+export function validateMesh(mesh, epsilon = 1e-10) {
+  const vertices = Array.isArray(mesh?.vertices) ? mesh.vertices : [];
+  const faces = Array.isArray(mesh?.faces) ? mesh.faces : [];
+  let nonFiniteVertices = 0;
+  let invalidIndices = 0;
+  let degenerateFaces = 0;
+  let degenerateTriangles = 0;
+  let triangles = 0;
+  let duplicateFaces = 0;
+  const seenFaces = new Set();
+  const edgeUses = new Map();
+  const finitePoints = [];
+
+  for (const point of vertices) {
+    if (!Array.isArray(point) || point.length !== 3 || !point.every(Number.isFinite)) {
+      nonFiniteVertices++;
+    } else {
+      finitePoints.push(point);
+    }
+  }
+
+  const triangleArea2 = (a, b, c) => {
+    const ab = b.map((value, i) => value - a[i]);
+    const ac = c.map((value, i) => value - a[i]);
+    const cross = [
+      ab[1] * ac[2] - ab[2] * ac[1],
+      ab[2] * ac[0] - ab[0] * ac[2],
+      ab[0] * ac[1] - ab[1] * ac[0]
+    ];
+    return Math.hypot(...cross);
+  };
+
+  for (const face of faces) {
+    if (!Array.isArray(face) || face.length < 3) {
+      degenerateFaces++;
+      continue;
+    }
+    const unique = new Set(face);
+    const invalid = face.some(index => !Number.isInteger(index) || index < 1 || index > vertices.length ||
+      !Array.isArray(vertices[index - 1]) || vertices[index - 1].length !== 3 ||
+      !vertices[index - 1].every(Number.isFinite));
+    if (invalid) {
+      invalidIndices++;
+      continue;
+    }
+    if (unique.size < 3) degenerateFaces++;
+    const key = [...face].sort((a, b) => a - b).join(":");
+    if (seenFaces.has(key)) duplicateFaces++;
+    seenFaces.add(key);
+
+    for (let i = 0; i < face.length; i++) {
+      const a = face[i], b = face[(i + 1) % face.length];
+      const edge = a < b ? a + ":" + b : b + ":" + a;
+      edgeUses.set(edge, (edgeUses.get(edge) || 0) + 1);
+    }
+
+    for (let i = 1; i < face.length - 1; i++) {
+      triangles++;
+      if (triangleArea2(vertices[face[0] - 1], vertices[face[i] - 1], vertices[face[i + 1] - 1]) <= epsilon) {
+        degenerateTriangles++;
+      }
+    }
+  }
+
+  const bounds = finitePoints.length ? [0, 1, 2].map(axis => ({
+    min: Math.min(...finitePoints.map(point => point[axis])),
+    max: Math.max(...finitePoints.map(point => point[axis]))
+  })) : [];
+
+  let boundaryEdges = 0;
+  let nonManifoldEdges = 0;
+  for (const count of edgeUses.values()) {
+    if (count === 1) boundaryEdges++;
+    else if (count > 2) nonManifoldEdges++;
+  }
+
+  return {
+    vertices: vertices.length,
+    faces: faces.length,
+    triangles,
+    nonFiniteVertices,
+    invalidIndices,
+    degenerateFaces,
+    degenerateTriangles,
+    duplicateFaces,
+    boundaryEdges,
+    nonManifoldEdges,
+    bounds,
+    valid: nonFiniteVertices === 0 && invalidIndices === 0
+  };
+}
