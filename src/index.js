@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import { createPresetParts, MODEL_TYPES } from "./model-library.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
+app.use(express.static("public", { maxAge: "1h", fallthrough: true }));
 const generatedModels = new Map();
 const MODEL_TTL_MS = 60 * 60 * 1000;
 const MAX_STORED_MODELS = 40;
@@ -99,6 +101,45 @@ function colorHex(c) {
   return /^#[0-9a-fA-F]{6}$/.test(value)?value:"#9aa4b2";
 }
 function hexRgb(hex) { return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255); }
+
+function renderPreviewSvg(parts, title="3D model") {
+  const faces=[];
+  let faceSeen=0;
+  const totalFaces=parts.reduce((sum,part)=>sum+makePartMesh(part).faces.length,0);
+  const previewStride=Math.max(1,Math.ceil(totalFaces/6000));
+  for (const part of parts) {
+    const m=makePartMesh(part);
+    for (const face of m.faces) {
+      if ((faceSeen++ % previewStride)!==0) continue;
+      const points=face.map(index=>transformPoint(m.vertices[index-1],part));
+      if(points.length<3) continue;
+      const projected=points.map(([x,y,z])=>({x:(x-z)*0.8660254,y:(x+z)*0.5-y*1.15,depth:x+y+z}));
+      const a=points[0],b=points[1],c=points[2];
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+      const normal=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];
+      const len=Math.hypot(...normal)||1;
+      const light=Math.max(0.28,Math.min(1,0.55+0.45*Math.abs((normal[0]*0.35+normal[1]*0.8+normal[2]*0.45)/len)));
+      const rgb=hexRgb(colorHex(part.color)).map(v=>Math.round(v*255*light));
+      faces.push({projected,depth:projected.reduce((sum,p)=>sum+p.depth,0)/projected.length,fill:"rgb("+rgb.join(",")+")"});
+    }
+  }
+  if(!faces.length) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><text x="20" y="40">No geometry</text></svg>';
+  const all=faces.flatMap(f=>f.projected);
+  const minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x));
+  const minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y));
+  const width=Math.max(0.001,maxX-minX),height=Math.max(0.001,maxY-minY);
+  const scale=Math.min(540/width,360/height);
+  const ox=320-(minX+maxX)*scale/2,oy=235-(minY+maxY)*scale/2;
+  faces.sort((a,b)=>a.depth-b.depth);
+  const polygons=faces.map(f=>{
+    const pts=f.projected.map(p=>(ox+p.x*scale).toFixed(2)+","+(oy+p.y*scale).toFixed(2)).join(" ");
+    return '<polygon points="'+pts+'" fill="'+f.fill+'" stroke="#202733" stroke-opacity=".48" stroke-width=".8" stroke-linejoin="round"/>';
+  }).join("");
+  const safeTitle=String(title).replace(/[<>&"]/g,"").slice(0,80);
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7f9fc"/><stop offset="1" stop-color="#dce3ed"/></linearGradient></defs><rect width="640" height="480" rx="18" fill="url(#bg)"/><ellipse cx="320" cy="405" rx="190" ry="22" fill="#7d8999" opacity=".18"/>'+polygons+'<text x="24" y="34" font-family="Arial,sans-serif" font-size="16" fill="#344054">'+safeTitle+'</text></svg>';
+}
+
 function buildScene(name, parts) {
   if(!parts.length)throw new Error("Add at least one part.");
   if(parts.length>60)throw new Error("A scene can contain at most 60 parts.");
@@ -110,13 +151,14 @@ function buildScene(name, parts) {
     const m=makePartMesh(part);faceCount+=m.faces.length;
     if(faceCount>MAX_FACES)throw new Error("Model exceeds the face safety limit. Reduce segments, rings, or parts.");
     const objectName=safeName(part.name,"part_"+(i+1)),matName="mat_"+(i+1),rgb=hexRgb(colorHex(part.color));
+    const material=part.material||{},metallic=clamp(Number(material.metallic??0),0,1),roughness=clamp(Number(material.roughness??0.65),0.02,1),opacity=clamp(Number(material.opacity??1),0.05,1),emissive=hexRgb(colorHex(material.emissive||"#000000"));
     obj.push("g "+objectName,"usemtl "+matName,"s 1");
     for(const v of m.vertices){const p=transformPoint(v,part);obj.push("v "+p.map(n=>n.toFixed(6)).join(" "));}
     for(const f of m.faces)obj.push("f "+f.map(n=>n+offset).join(" "));
     offset+=m.vertices.length;
-    mtl.push("newmtl "+matName,"Ka 0.08 0.08 0.08","Kd "+rgb.map(n=>n.toFixed(4)).join(" "),"Ks 0.18 0.18 0.18","Ns 32","illum 2","");
+    mtl.push("newmtl "+matName,"Ka 0.04 0.04 0.04","Kd "+rgb.map(n=>n.toFixed(4)).join(" "),"Ks "+[0.12+metallic*0.78,0.12+metallic*0.78,0.12+metallic*0.78].map(n=>n.toFixed(4)).join(" "),"Ns "+Math.round(8+(1-roughness)*992),"d "+opacity,"Ke "+emissive.map(n=>n.toFixed(4)).join(" "),"illum "+(metallic>0.5?3:2),"");
   });
-  return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",stats:{parts:parts.length,vertices:offset,faces:faceCount}};
+  return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",previewSvg:renderPreviewSvg(parts,name),stats:{parts:parts.length,vertices:offset,faces:faceCount}};
 }
 const partSchema=z.object({
   name:z.string().max(48).optional(),
@@ -125,6 +167,7 @@ const partSchema=z.object({
   rotation:z.array(z.number()).length(3).optional(),
   scale:z.array(z.number().positive().max(1000)).length(3).optional(),
   color:z.string().optional(),
+  material:z.object({metallic:z.number().min(0).max(1).optional(),roughness:z.number().min(0.02).max(1).optional(),opacity:z.number().min(0.05).max(1).optional(),emissive:z.string().optional()}).optional(),
   size:z.number().positive().max(1000).optional(),
   radius:z.number().positive().max(500).optional(),
   height:z.number().positive().max(1000).optional(),
@@ -135,9 +178,45 @@ const partSchema=z.object({
   subdivisions:z.number().int().min(0).max(4).optional()
 });
 function makeMcpServer() {
-  const server=new McpServer({name:"3d-modelling-mcp",version:"1.0.0"});
-  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, get_integration_status. build_3d_scene creates multi-part coloured OBJ+MTL assets with transforms and adjustable mesh detail."}]}));
-  server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"This MCP server creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials. AI clients should decompose a requested object into named mesh parts, choose proportions, transforms and colours, then call build_3d_scene once. Import the downloaded OBJ into an editor that supports OBJ/MTL. It does not directly control Blender or another installed Android app; no app API/plugin has been configured."}]}));
+  const base=publicBaseUrl();
+  const server=new McpServer({name:"morphix",title:"MORPHIX — AI 3D Model Engine",version:"1.2.0",description:"AI-first procedural 3D modelling engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
+  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_ai_modeling_guide, get_integration_status. MORPHIX exposes its name and logo through MCP server metadata when the client supports server icons. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
+  server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX (AI 3D Model Engine) creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials with a geometry-derived SVG preview. It is not a Blender runtime or neural text-to-3D system. AI clients should call get_ai_modeling_guide first, then use create_model for presets or build_3d_scene for custom part plans."}]}));
+
+  server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
+    content:[{type:"text",text:[
+      "MORPHIX AI MODELLING PLAYBOOK",
+      "1. Understand the brief: identify object category, intended use, style, camera view, proportions, primary materials and must-have details. Do not invent hidden details when unspecified.",
+      "2. Plan before building: define overall dimensions and axes; establish a clear silhouette; split the asset into named components; plan each part position, rotation, scale, primitive, colour and resolution.",
+      "3. Build in layers: primary silhouette first, secondary structures second, functional details third, accents last. Keep symmetry deliberate. Avoid floating parts, intersections, duplicates and inconsistent scale.",
+      "4. Geometry choices: cubes for hard-surface blocks, cylinders for shafts and wheels, toruses for rings, spheres or ico_spheres for rounded forms, cones for tapered forms and planes for flat panels. Use higher segments/rings on prominent curves.",
+      "5. Detail strategy: add purposeful seams, panel breaks, buttons, vents, handles, hinges, trim and layered surfaces where appropriate. Avoid random decoration.",
+      "6. Materials: use coherent per-part colours and functional names. OBJ/MTL currently carries basic diffuse colour and simple specular values; it does not yet provide physically based metallic/roughness maps, texture maps, HDRI lighting or true reflections.",
+      "7. Quality budget: stay within 60 parts and 180,000 faces. Spend detail on hero components. Check proportions, symmetry, contact points, scale, naming and silhouette before building.",
+      "8. Validate and iterate: inspect the returned SVG preview and geometry counts. Revise the plan if the silhouette or proportions are wrong. SVG is a lightweight geometry preview, not a photorealistic render.",
+      "9. Deliver the OBJ and matching MTL together with the SVG preview, and clearly state any approximations.",
+      "Recommended sequence: get_ai_modeling_guide → list_model_types (if relevant) → create_model for a close preset or build_3d_scene for a custom design → inspect preview → revise.",
+      "Current limits: primitive-based procedural meshes, 60 parts, 180,000 faces, OBJ/MTL and temporary SVG previews. No native Blender runtime, sculpting, UVs, texture painting, rigging, animation, GLB, STL or BLEND export yet."
+    ].join("\n")}]
+  }));
+  server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
+    content:[{type:"text",text:"Available model types: "+MODEL_TYPES.join(", ")+". Use create_model with a model_type and detail level. Presets create actual multi-part geometry; use build_3d_scene for custom assemblies."}]
+  }));
+  server.tool("create_model","Create a complete predefined multi-part 3D object in one call. Supports laptops, cars, sports cars, chairs, tables, mugs, bottles, houses, trees, flowers, robots, monsters, phones, monitors, keyboards, mice, headphones, lamps, sofas, beds, bookshelves, rockets, airplanes and bicycles. Returns OBJ, MTL and a geometry-derived SVG preview.",{
+    model_type:z.string().min(2).max(40),
+    detail:z.enum(["low","medium","high"]).default("medium"),
+    name:z.string().max(80).optional()
+  },async({model_type,detail,name})=>{
+    try {
+      const parts=createPresetParts(model_type,detail);
+      const modelName=name||model_type;
+      const result=buildScene(modelName,parts);
+      const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
+      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nActual geometry preview: "+base+".svg\n\nThe SVG preview is rendered from the generated mesh geometry. Download the OBJ and MTL together."}]};
+    } catch(error) {
+      return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
+    }
+  });
   server.tool("create_3d_primitive","Create one detailed primitive mesh and return downloadable OBJ and MTL files.",{
     primitive:partSchema.shape.primitive,
     name:z.string().max(48).optional(),
@@ -150,30 +229,30 @@ function makeMcpServer() {
   },async(args)=>{
     const result=buildScene(args.name||args.primitive,[{...args,position:[0,0,0]}]);
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
+    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nPreview: "+base+".svg\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
   });
-  server.tool("build_3d_scene","Build a complete multi-part 3D model in ONE call. For a detailed object, plan its silhouette and components, then create 5–40 named parts using cubes, spheres, ico_spheres, cylinders, cones, toruses and planes. Set each part's position, rotation in degrees, scale and colour. Use higher segments/rings for curved hero parts and lower values for small details. The server assembles all geometry into one OBJ and matching MTL material file. This is procedural mesh construction, not a neural text-to-3D model or a Blender runtime.",{
+  server.tool("build_3d_scene","Build a complete multi-part 3D model in ONE call. For a detailed object, plan its silhouette and components, then create 5–40 named parts using cubes, spheres, ico_spheres, cylinders, cones, toruses and planes. Set each part's position, rotation in degrees, scale, colour and optional material settings (metallic, roughness, opacity, emissive). Use higher segments/rings for curved hero parts and lower values for small details. The server assembles all geometry into one OBJ and matching MTL material file. This is procedural mesh construction, not a neural text-to-3D model or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
     parts:z.array(partSchema).min(1).max(60)
   },async({name,parts})=>{
     try{
       const result=buildScene(name,parts),id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Materials and colours are defined in the MTL. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
+      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\nPreview: "+base+".svg\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Colours and basic specular, roughness-derived shininess, opacity and emissive hints are written to MTL; support varies by OBJ importer and this is not a full PBR pipeline. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]}};
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"3d-modelling-mcp",version:"1.0.0",tools:["build_3d_scene","create_3d_primitive"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.2.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
-  const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl)$/i);
+  const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg)$/i);
   if(!match)return res.status(404).send("Model not found");
   const item=generatedModels.get(match[1]);
   if(!item||Date.now()-item.createdAt>MODEL_TTL_MS){generatedModels.delete(match[1]);return res.status(404).send("Model link expired. Generate the model again.");}
   const ext=match[2].toLowerCase();
-  res.setHeader("Content-Type",ext==="obj"?"text/plain; charset=utf-8":"text/plain; charset=utf-8");
-  res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
+  res.setHeader("Content-Type",ext==="svg"?"image/svg+xml; charset=utf-8":"text/plain; charset=utf-8");
+  if(ext!=="svg") res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
   res.setHeader("Cache-Control","no-store");
-  return res.send((ext==="obj"?item.objText:item.mtlText).replace("MODEL_MATERIALS.mtl",match[1]+".mtl"));
+  return res.send((ext==="obj"?item.objText:ext==="mtl"?item.mtlText:item.previewSvg).replace("MODEL_MATERIALS.mtl",match[1]+".mtl"));
 });
 app.all("/mcp",async(req,res)=>{
   const server=makeMcpServer(),transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
@@ -182,4 +261,4 @@ app.all("/mcp",async(req,res)=>{
   catch(error){console.error("MCP request failed:",error);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("3d-modelling-mcp v1.0.0 listening on "+port));
+app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.2.0 listening on "+port));
