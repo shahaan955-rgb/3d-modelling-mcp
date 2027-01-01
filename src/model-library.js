@@ -48,19 +48,12 @@ const torus = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
 const cone = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cone",n,pos,scale,color,{rotation,...extra});
 
-const roundedBox = (p, name, position, dimensions, color, bevel = 0.08, bevelSegments = 3, extra = {}) => {
-  const metal = /aluminium|chassis|hinge|service_screw|screw|trim/.test(name);
-  const glass = /glass|display_active_pixels|touchpad|sensor/.test(name);
-  const material = metal
-    ? { metallic: 0.82, roughness: 0.27 }
-    : glass
-      ? { metallic: 0.08, roughness: 0.12 }
-      : { metallic: 0.12, roughness: 0.48 };
-  return part(p, "rounded_box", name, position, [1, 1, 1], color, {
+const roundedBox = (p, name, position, dimensions, color, bevel = 0.08, bevelSegments = 3, extra = {}) =>
+  part(p, "rounded_box", name, position, [1, 1, 1], color, {
     width: dimensions[0], height: dimensions[1], depth: dimensions[2],
-    bevel_radius: bevel, bevel_segments: bevelSegments, material, ...extra
+    bevel_radius: bevel, bevel_segments: bevelSegments,
+    material: extra.material || inferMaterial(name), ...extra
   });
-};
 function laptop(p, detail, options = {}) {
   const style = ["ultrabook", "workstation", "gaming"].includes(options.style) ? options.style : "ultrabook";
   const palette = style === "gaming"
