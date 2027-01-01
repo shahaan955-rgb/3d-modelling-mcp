@@ -1,9 +1,9 @@
 {
-  "name": "3d-modelling-mcp",
-  "version": "1.0.0",
+  "name": "morphix",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "AI-assisted procedural 3D scene builder MCP server exporting multi-part OBJ and MTL models.",
+  "description": "MORPHIX AI 3D Model Engine: AI-first procedural multi-part modelling with OBJ/MTL export and geometry previews.",
   "engines": {
     "node": ">=20"
   },
