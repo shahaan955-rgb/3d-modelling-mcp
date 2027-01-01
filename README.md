@@ -52,6 +52,6 @@ This is a procedural mesh generator, not Blender running remotely and not a neur
 
 It exports OBJ/MTL only. It does not directly control the buttons or scene of a separate Android 3D modelling app. Import the downloaded OBJ manually into an editor that supports OBJ/MTL. A working MCP URL also does not guarantee that a given AI app supports remote MCP or that the user's account is eligible to connect it.
 
-##MAIN PURPOSE OF THE APP AND THE MCP SERVER LINK
+MAIN PURPOSE OF THE APP AND THE MCP SERVER LINK
 As for mobile,s you need a good modelling app that we can connect with our ai,s in custom plugin so this is a app for mobile and also pc here you can make way detailed models using ai without downloading the app here,s the link of the mcp server https://threed-modelling-mcp.onrender.com
 paste as the link and done you have a modelling app for ai to make models and which is specially designed for ai,s to make models better and works on mobile 
