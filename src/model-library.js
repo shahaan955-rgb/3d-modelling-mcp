@@ -1,3 +1,4 @@
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const C = {
   dark: "#202733", black: "#111827", silver: "#aeb8c4", white: "#e8edf2",
   blue: "#3978c8", lightBlue: "#83c5f4", red: "#c63b3b", orange: "#e58b35",
