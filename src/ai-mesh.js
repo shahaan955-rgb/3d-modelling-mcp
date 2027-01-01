@@ -87,6 +87,8 @@ export function sculptMesh(inputMesh, strokes=[], symmetry="x") {
   const neighbors=adjacencyFor(mesh);
   for(const raw of strokes){
     const stroke={radius:0.35,strength:0.2,center:[0,0,0],...raw};
+    const allowedBrushes=new Set(["clay","draw","inflate","move","pull","smooth","flatten","crease","pinch"]);
+    if(!allowedBrushes.has(stroke.brush))throw new Error("Unsupported sculpt brush: "+stroke.brush);
     const passes=[stroke];
     if(symmetry!=="none" && Math.abs(stroke.center[symmetry==="x"?0:symmetry==="y"?1:2])>1e-6)passes.push(mirroredStroke(stroke,symmetry));
     for(const s of passes){
