@@ -103,9 +103,13 @@ function hexRgb(hex) { return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 
 function renderPreviewSvg(parts, title="3D model") {
   const faces=[];
+  let faceSeen=0;
+  const totalFaces=parts.reduce((sum,part)=>sum+makePartMesh(part).faces.length,0);
+  const previewStride=Math.max(1,Math.ceil(totalFaces/6000));
   for (const part of parts) {
     const m=makePartMesh(part);
     for (const face of m.faces) {
+      if ((faceSeen++ % previewStride)!==0) continue;
       const points=face.map(index=>transformPoint(m.vertices[index-1],part));
       if(points.length<3) continue;
       const projected=points.map(([x,y,z])=>({x:(x-z)*0.8660254,y:(x+z)*0.5-y*1.15,depth:x+y+z}));
@@ -171,7 +175,7 @@ const partSchema=z.object({
   subdivisions:z.number().int().min(0).max(4).optional()
 });
 function makeMcpServer() {
-  const server=new McpServer({name:"3d-modelling-mcp",version:"1.0.0"});
+  const server=new McpServer({name:"3d-modelling-mcp",version:"1.1.0"});
   server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_integration_status. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"This MCP server creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials. It includes preset generators for common objects and a geometry-derived SVG preview. It is not currently a Blender runtime or neural text-to-3D system; AI clients can use create_model for presets or build_3d_scene for custom part plans."}]}));
 
