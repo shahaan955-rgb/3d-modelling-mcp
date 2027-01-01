@@ -2,7 +2,7 @@ name: Test MCP 3D model engine
 
 on:
   push:
-    branches: ["main", "feature/**"]
+    branches: ["main", "feature/**", "morphix-*"]
   pull_request:
     branches: ["main"]
 

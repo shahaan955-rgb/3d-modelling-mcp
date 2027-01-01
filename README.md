@@ -2,57 +2,72 @@
 
 ![MORPHIX logo](https://threed-modelling-mcp.onrender.com/morphix.svg)
 
-**MORPHIX** is an AI-first procedural 3D modelling MCP server. Its MCP server metadata advertises the display name, description, website and scalable logo icon where supported by the AI client.
+**MORPHIX 1.3.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
 
-A remote Model Context Protocol server for AI-assisted procedural 3D modelling. It turns a structured scene plan into a multi-part Wavefront OBJ model with a matching MTL material file.
+MCP endpoint: `https://threed-modelling-mcp.onrender.com/mcp`
 
-## Main capabilities
+## AI-first modeling workflow
 
-### `create_model`
+1. Call `get_ai_modeling_guide` before creating a model.
+2. For a familiar object, use `create_model` and select an appropriate detail level. Do not substitute a single primitive when the user asked for a complete object.
+3. For a custom assembly, prepare named components and use `analyze_3d_scene` to check the plan before `build_3d_scene`.
+4. For organic surfaces, use `create_sculpted_model` with multiple clay-style strokes in one request.
+5. Inspect the inline four-angle model preview. Open the interactive viewer to rotate and zoom the actual GLB on a phone, tablet or desktop.
+6. Use the returned `model_id` with `refine_3d_model` to change specific parts without rebuilding the entire scene.
 
-Create a complete preset model in one MCP call. Supported presets include laptop, car, sports_car, chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone, monitor, keyboard, mouse, headphones, desk_lamp, sofa, bed, bookshelf, rocket, airplane and bicycle. Choose `low`, `medium` or `high` detail. The preset builder creates named multi-part geometry, not a generic placeholder cube.
+The build tools return an inline preview image as well as download links. This makes the preview part of the normal AI workflow rather than an optional text URL.
 
-### `get_ai_modeling_guide`
+## Main tools
 
-Returns the modelling playbook for AI agents: brief analysis, silhouette and component planning, layered detailing, geometry budgets, validation and iterative refinement. Agents should call this first before generating a custom model.
+- `create_model` — generate a complete preset asset: laptop, car, sports car, chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone, monitor, keyboard, mouse, headphones, desk lamp, sofa, bed, bookshelf, rocket, airplane and bicycle.
+- `build_3d_scene` — assemble custom multi-part objects from named components.
+- `create_sculpted_model` — create an organic base mesh and apply multiple sculpting strokes in one AI call.
+- `refine_3d_model` — targeted move, rotate, scale, recolor, material, duplicate, mirror, delete and sculpt operations. Each edit creates a new version; the previous model remains available until expiry.
+- `analyze_3d_scene` — estimate geometry cost and flag duplicate component names or low resolution on curved parts before building.
+- `get_model_preview` — retrieve the detailed four-angle preview and touch-friendly viewer for an earlier model ID.
+- `create_3d_primitive` — create one mesh, including curved tubes and rotational lathe profiles.
+- `get_ai_modeling_guide` — instruct the AI on planning, building, inspecting and refining.
+- `list_model_types`, `list_3d_tools`, `get_integration_status` — discover capabilities and presets.
 
-### AI-oriented material controls
+## Sculpting
 
-Each custom scene part can include `material` settings: `metallic` (0–1), `roughness` (0.02–1), `opacity` (0.05–1), and `emissive` (hex colour). These are mapped to classic OBJ/MTL specular, shininess, opacity and emission hints. Importer support varies; this is not a full PBR renderer and does not create true reflections or HDRI lighting.
+Sculpt tools support **clay, draw, inflate, move, pull, smooth, flatten, crease and pinch** brushes with X/Y/Z symmetry.
 
-### `list_model_types`
+Available starting meshes: sphere, head, torso, blob, stone and cube. Brush strokes can be grouped into one call. Each stroke has a local-space center, radius, strength and optional direction.
 
-Discover the built-in model presets.
+- Clay/draw build volume.
+- Inflate expands a surface region.
+- Move/pull shifts a region in a chosen direction.
+- Smooth relaxes vertices toward neighboring vertices.
+- Flatten pushes vertices toward a defined plane.
+- Crease indents a region; pinch gathers it toward the stroke center.
 
-### Geometry-derived preview
+Curved tube paths are useful for handles, branches, cables, pipes and tentacles. Lathe profiles are useful for bottles, vases, knobs and rotationally symmetric objects.
 
-Every generated scene now includes an SVG preview produced by projecting the actual generated mesh faces. It is a lightweight shaded preview, not a Blender photorealistic render.
+## Detailed preview and mobile viewer
 
-## Main capability: build_3d_scene
+Every model build produces a high-resolution four-angle SVG preview: isometric, front, side and top. Build responses also include this preview inline when the AI client supports MCP image content.
 
-AI clients can create a complete object in one tool call by describing its parts. Each part supports:
+Each build also returns a touch-friendly viewer URL. The viewer loads the actual GLB and supports rotate, pan and zoom gestures on mobile and desktop, plus auto-rotation, reset view and fullscreen. It uses Google's `model-viewer` web component from the official hosted CDN; the viewer therefore needs an internet connection to load that component.
 
-- Mesh types: cube, UV sphere, icosphere, cylinder, cone, torus and plane.
-- Position, rotation (degrees) and non-uniform scale.
-- Per-part colour and name.
-- Adjustable curved-mesh segments and rings; icosphere subdivision levels.
-- Up to 60 parts per scene, with a geometry face safety limit.
+## Exports
 
-The intended AI workflow is: call `get_ai_modeling_guide`, plan the object's silhouette and proportions, decompose it into named components, choose geometry and material settings, call `build_3d_scene`, inspect the preview and revise where needed. For example, a stylized vehicle can be assembled from a body, cabin, four wheels, windows, lights, bumpers and trim. A character can use separate torso, head, limbs, armour and accessories.
+Every built model returns:
 
-## Tools
+- **GLB** — binary glTF 2.0 with mesh normals and glTF metallic/roughness material values.
+- **STL** — ASCII triangle mesh for downstream mesh workflows.
+- **OBJ + MTL** — broad compatibility; keep the files together.
+- **SVG** — high-resolution multi-angle geometry preview.
 
-- `build_3d_scene` — build a complete multi-part model in one call.
-- `create_3d_primitive` — create one detailed primitive.
-- `create_model` — generate a complete predefined multi-part object.
-- `list_model_types` — discover available object presets.
-- `list_3d_tools` — list available tools.
-- `get_ai_modeling_guide` — return the AI-first modelling playbook.
-- `get_integration_status` — explain capabilities and limitations.
+Downloads and stored model IDs expire after one hour or when the service restarts. The service keeps a small rolling cache to control memory use.
 
-## Downloads
+## Current limits
 
-The model builder returns an OBJ link and a matching MTL link. Download both files and keep them in the same folder when importing the OBJ so the editor can load the colours/materials. Links are temporary (up to one hour) and are lost if the service restarts.
+MORPHIX is a procedural geometry and vertex-sculpt engine. It is **not** an LLM, neural text-to-3D system, Blender runtime or complete interactive modeling application. The connected AI turns natural-language prompts into MORPHIX tool calls.
+
+The sculpt engine provides vertex-level brushes and symmetry, but does not yet offer voxel remeshing, dynamic topology, multiresolution sculpt layers, UV unwrapping, texture painting, rigging, animation, physics, CAD constraints, automatic retopology or a full PBR render engine. The mobile viewer is for inspecting and manipulating the camera around a model; it is not yet a complete mobile modeling workspace with direct on-screen sculpt brushes.
+
+Current scene limits: 60 parts and 180,000 faces. Use high resolution on prominent forms, not on every small detail.
 
 ## Run locally
 
@@ -60,6 +75,7 @@ Requires Node.js 20 or newer.
 
 ```bash
 npm install
+npm test
 npm start
 ```
 
@@ -67,21 +83,13 @@ The server listens on port 3000 by default (or the `PORT` environment variable).
 
 ## Endpoints
 
-- `GET /health` — health and version check.
+- `GET /health` — version and tool health check.
 - `/mcp` — Streamable HTTP MCP endpoint.
-- `GET /models/:id.obj` and `GET /models/:id.mtl` — temporary model downloads.
-- `GET /models/:id.svg` — geometry-derived SVG preview.
+- `GET /viewer/:id` — interactive mobile-friendly GLB viewer.
+- `GET /models/:id.glb`, `GET /models/:id.stl`
+- `GET /models/:id.obj`, `GET /models/:id.mtl`
+- `GET /models/:id.svg` — four-angle preview.
 
-## Using MORPHIX from an AI client
+## Deployment
 
-MORPHIX is designed to be connected as a remote MCP server by compatible AI clients on mobile or desktop. Server URL: `https://threed-modelling-mcp.onrender.com/mcp`. A client must support remote Streamable HTTP MCP connections; client-side support determines whether the server logo is displayed.
-
-## Render deployment
-
-The root `render.yaml` configures a Node web service with `npm install`, `npm start`, and `/health` as its health check. The connected Render service is configured for automatic deployment from `main`.
-
-## Important limitations
-
-This is a procedural mesh generator, not Blender running remotely and not a neural text-to-3D model. The AI client must translate the user's prompt into a structured list of parts and transforms. It can produce useful stylized and hard-surface assets, but it does not provide sculpting brushes, texture painting, UV unwrapping, rigging, animation, physics, photorealistic material maps or automatic topology repair.
-
-It currently exports OBJ/MTL plus a lightweight SVG preview. It does not yet export GLB, STL or BLEND. It does not directly control the buttons or scene of a separate Android 3D modelling app. Import the downloaded OBJ manually into an editor that supports OBJ/MTL. A working MCP URL also does not guarantee that a given AI app supports remote MCP or that the user's account is eligible to connect it.
+The Render service deploys from GitHub `main`; the root `render.yaml` configures the Node web service and `/health` check.
