@@ -7,6 +7,7 @@ import { createPresetParts, MODEL_TYPES } from "./model-library.js";
 import { createSculptMesh, sculptMesh, meshQuality } from "./ai-mesh.js";
 import { buildStlText, buildGlbBuffer } from "./mesh-exports.js";
 import { renderDetailedPreview } from "./preview.js";
+import { analyzeModelQuality } from "./mesh-quality.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -235,7 +236,24 @@ function makeMcpServer() {
     if(!item||Date.now()-item.createdAt>MODEL_TTL_MS)return {isError:true,content:[{type:"text",text:"Model ID not found or expired. Generate the model again and request its preview."}]};
     return {content:modelContent("MORPHIX detailed preview: "+(item.name||"3D model")+"\nParts: "+item.stats.parts+" | Vertices: "+item.stats.vertices+" | Faces: "+item.stats.faces,item,model_id)};
   });
-  server.tool("list_3d_tools","List the AI-first modelling, sculpting, preview and export tools.",{},async()=>({content:[{type:"text",text:"Tools: create_model, build_3d_scene, create_sculpted_model, refine_3d_model, analyze_3d_scene, get_model_preview, create_3d_primitive, list_model_types, get_ai_modeling_guide and get_integration_status. Builds return detailed inline four-angle previews, interactive mobile GLB viewer links, GLB, STL, OBJ and MTL exports. Sculpt brushes include clay, draw, inflate, move, pull, smooth, flatten, crease and pinch."}]}));
+  server.tool("inspect_3d_model","Inspect a generated model by ID. Returns per-part geometry statistics, bounds, surface area, topology, boundary edges, non-manifold edges, winding problems and integrity warnings. Use after every important build or refinement; this is diagnostic reporting, not a guarantee of CAD/manufacturing readiness.",{
+    model_id:z.string().uuid()
+  },async({model_id})=>{
+    const item=generatedModels.get(model_id);
+    if(!item||Date.now()-item.createdAt>MODEL_TTL_MS)return {isError:true,content:[{type:"text",text:"Model ID not found or expired. Generate the model again and inspect its returned ID."}]};
+    try{
+      const geometryParts=(item.parts||[]).map(part=>{
+        const source=part.mesh||makePartMesh(part);
+        const worldMesh={vertices:source.vertices.map(vertex=>transformPoint(vertex,part)),faces:source.faces};
+        return {name:part.name||part.primitive,mesh:worldMesh};
+      });
+      const report=analyzeModelQuality(geometryParts);
+      return {content:[{type:"text",text:"MORPHIX MODEL QUALITY REPORT\\n"+JSON.stringify(report,null,2)+"\\n\\nInterpretation: closedManifold is a topology indicator only; it does not prove correct dimensions, collision-free assembly, manufacturing suitability or visual realism. Boundary edges may be intentional for open surfaces."}]};
+    }catch(error){
+      return {isError:true,content:[{type:"text",text:"Model inspection failed: "+error.message}]};
+    }
+  });
+  server.tool("list_3d_tools","List the AI-first modelling, sculpting, preview and export tools.",{},async()=>({content:[{type:"text",text:"Tools: create_model, build_3d_scene, create_sculpted_model, refine_3d_model, analyze_3d_scene, inspect_3d_model, get_model_preview, create_3d_primitive, list_model_types, get_ai_modeling_guide and get_integration_status. Builds return detailed inline four-angle previews, interactive mobile GLB viewer links, GLB, STL, OBJ and MTL exports. Sculpt brushes include clay, draw, inflate, move, pull, smooth, flatten, crease and pinch."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX is an AI-first procedural modeling and vertex-sculpt engine with clay brushes, symmetry, iterative targeted refinement, scene-plan checks, detailed four-angle previews, a touch-friendly GLB viewer and GLB/STL/OBJ/MTL exports. It is not a neural text-to-3D model or a full Blender runtime. The connected AI interprets requests and calls MORPHIX tools; the viewer lets people inspect and rotate the actual GLB on mobile."}]}));
 
   server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
@@ -247,7 +265,7 @@ function makeMcpServer() {
       "2. For a familiar object use create_model. For custom hard-surface objects use build_3d_scene with named parts. Available forms include cubes, spheres, cylinders, cones, toruses, planes, rotational lathe profiles and curved tube paths.",
       "3. For organic surfaces use create_sculpted_model with base sphere, head, torso, blob, stone or cube. Send many brush strokes in one call to reduce round trips. Brushes: clay, draw, inflate, move, pull, smooth, flatten, crease and pinch.",
       "4. Sculpt stroke fields: brush, center [x,y,z], radius, strength and optional direction [x,y,z]. Use local coordinates around the base mesh. Enable x/y/z symmetry for mirrored forms. Build volume with clay/draw, inflate silhouettes, smooth rough transitions, flatten planes, crease grooves and pinch narrow features.",
-      "5. Use tube paths for curved handles, horns, branches, cables, pipes and tentacles. Use lathe profiles for vases, bottles, knobs and rotationally symmetric shapes.",
+      "5. Use tube paths for curved handles, horns, branches, cables, pipes and tentacles. Use lathe profiles for vases, bottles, knobs and rotationally symmetric shapes.",\n      "6. After every important build or refinement, call inspect_3d_model with the returned model_id. Read its per-part quality report and correct invalid indices, degenerate faces, duplicate faces, open boundaries or non-manifold edges where those defects are unintended. Do not treat the closedManifold flag as proof of visual realism or CAD accuracy.",
       "6. Use analyze_3d_scene for duplicate names, estimated mesh cost and basic plan warnings before a complex build. Keep the scene under 60 parts and 180,000 faces.",
       "7. Every build returns a model_id. Use refine_3d_model for targeted move, rotate, scale, recolor, material, duplicate, mirror, delete or sculpt operations. Each refinement creates a new version; keep the previous version until the new preview is checked.",
       "8. Prefer GLB for modern scene interchange, STL for triangle-mesh and 3D-print workflows, and OBJ+MTL for compatibility. Inspect the SVG preview and dimensions/counts before delivery.",
@@ -397,7 +415,7 @@ function makeMcpServer() {
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.4.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.4.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","inspect_3d_model","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg|stl|glb)$/i);
   if(!match)return res.status(404).send("Model not found");
