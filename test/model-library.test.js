@@ -36,7 +36,7 @@ test("high-detail laptop has individual keycaps and functional-looking assemblie
   assert.ok(parts.filter(part=>part.name.startsWith("key_legend_")).length>=20);
   for(const name of [
     "unibody_aluminium_chassis","precision_glass_touchpad","display_aluminium_lid",
-    "display_front_bezel","edge_to_edge_display_glass","hinge_barrel_-0.78",
+    "display_front_bezel","edge_to_edge_display_glass","hinge_barrel_-0_78",
     "rear_exhaust_grille","power_fingerprint_key","left_io_port_0","right_io_port_0"
   ]) assert.ok(names.has(name),"missing laptop assembly: "+name);
   assert.ok(parts.every(part=>part.primitive==="rounded_box"||part.primitive==="cylinder"||part.primitive==="sphere"));
