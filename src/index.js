@@ -410,6 +410,58 @@ app.get("/models/:file", (req,res)=>{
   const output=ext==="obj"?item.objText:ext==="mtl"?item.mtlText:ext==="stl"?item.stlText:ext==="glb"?item.glbBuffer:item.previewSvg;
   return res.send(ext==="obj"?output.replace("MODEL_MATERIALS.mtl",match[1]+".mtl"):output);
 });
+
+function escapeHtml(value){
+  return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+app.get("/viewer/:id",(req,res)=>{
+  const id=String(req.params.id||"");
+  if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(404).send("Model not found.");
+  const item=generatedModels.get(id);
+  if(!item||Date.now()-item.createdAt>MODEL_TTL_MS)return res.status(404).send("This model preview expired. Generate the model again.");
+  const title=escapeHtml(item.name||"MORPHIX model");
+  const base=publicBaseUrl();
+  const glb=base+"/models/"+id+".glb",preview=base+"/models/"+id+".svg";
+  const page=`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101722"><title>${title} — MORPHIX Viewer</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#101722;color:#eef4ff}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(circle at 50% 0,#1d3047,#101722 55%)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+.brand{font-size:13px;font-weight:800;letter-spacing:.16em;color:#8edbff}.name{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+main{max-width:1100px;margin:auto;padding:0 14px 24px}
+.stage{height:min(68svh,720px);min-height:360px;border:1px solid #34465c;border-radius:22px;overflow:hidden;background:linear-gradient(145deg,#e8edf4,#b8c5d4);box-shadow:0 20px 70px #0006}
+model-viewer{width:100%;height:100%;--poster-color:transparent;background:transparent;touch-action:pan-y}
+.controls{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;padding:16px 4px}
+button,.download{border:1px solid #40536a;background:#1d2a3a;color:#eef4ff;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:650;text-decoration:none}
+button:active,.download:active{transform:scale(.98)}.hint{text-align:center;color:#aab9ca;font-size:13px;padding:0 8px}.details{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:18px 0}.stat{background:#192638;border:1px solid #2b3c50;border-radius:14px;padding:12px;text-align:center}.stat b{display:block;font-size:18px}.stat span{font-size:11px;color:#9fb0c3}
+.views{margin-top:18px}.views img{width:100%;height:auto;border-radius:16px;border:1px solid #34465c}
+@media(max-width:560px){.stage{height:62svh;min-height:330px}.details{gap:6px}.stat{padding:10px 5px}.stat b{font-size:16px}.stat span{font-size:10px}}
+</style></head>
+<body><header><div><div class="brand">MORPHIX · AI 3D MODEL ENGINE</div><div class="name">${title}</div></div><a class="download" href="${glb}">GLB</a></header>
+<main><section class="stage">
+<model-viewer id="model" src="${glb}" alt="Interactive 3D model: ${title}" camera-controls auto-rotate rotation-per-second="18deg" shadow-intensity="1" exposure="1" environment-image="neutral" interaction-prompt="auto" camera-orbit="45deg 70deg auto" min-camera-orbit="auto 5deg auto" max-camera-orbit="auto 175deg auto" loading="eager"></model-viewer>
+</section>
+<div class="controls"><button id="rotate">Pause rotation</button><button id="reset">Reset view</button><button id="full">Fullscreen</button><a class="download" href="${preview}" target="_blank" rel="noopener">4-angle preview</a><a class="download" href="${base}/models/${id}.stl">STL</a><a class="download" href="${base}/models/${id}.obj">OBJ</a></div>
+<p class="hint">Drag to rotate · Pinch or scroll to zoom · Use two fingers to pan on supported devices.</p>
+<section class="details"><div class="stat"><b>${item.stats.parts}</b><span>PARTS</span></div><div class="stat"><b>${item.stats.vertices.toLocaleString()}</b><span>VERTICES</span></div><div class="stat"><b>${item.stats.faces.toLocaleString()}</b><span>FACES</span></div></section>
+<section class="views"><img src="${preview}" alt="MORPHIX high-detail isometric, front, side and top model preview"></section>
+</main>
+<script>
+const viewer=document.querySelector('#model'),rotate=document.querySelector('#rotate');
+rotate.addEventListener('click',()=>{viewer.autoRotate=!viewer.autoRotate;rotate.textContent=viewer.autoRotate?'Pause rotation':'Auto rotate';});
+document.querySelector('#reset').addEventListener('click',()=>viewer.resetTurntableRotation());
+document.querySelector('#full').addEventListener('click',()=>{const target=document.querySelector('.stage');if(document.fullscreenElement)document.exitFullscreen?.();else target.requestFullscreen?.();});
+</script></body></html>`;
+  res.setHeader("Content-Type","text/html; charset=utf-8");
+  res.setHeader("Cache-Control","no-store");
+  return res.send(page);
+});
+
 app.all("/mcp",async(req,res)=>{
   const server=makeMcpServer(),transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
   res.on("close",()=>{void transport.close();void server.close();});
