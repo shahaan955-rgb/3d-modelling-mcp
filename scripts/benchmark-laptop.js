@@ -1,30 +1,11 @@
 import { performance } from "node:perf_hooks";
 import { createPresetParts } from "../src/model-library.js";
-import { roundedBoxMesh, validateMesh } from "../src/geometry.js";
+import { roundedBoxMesh, uvSphereMesh, validateMesh } from "../src/geometry.js";
 import { buildGlbBuffer, buildStlText } from "../src/mesh-exports.js";
 import { renderDetailedPreview } from "../src/preview.js";
 
 function sphereMesh(radius = 0.5, segments = 32, rings = 16) {
-  const vertices = [], faces = [];
-  for (let y = 0; y <= rings; y++) {
-    const phi = Math.PI * y / rings;
-    for (let x = 0; x <= segments; x++) {
-      const theta = Math.PI * 2 * x / segments;
-      vertices.push([
-        radius * Math.sin(phi) * Math.cos(theta),
-        radius * Math.cos(phi),
-        radius * Math.sin(phi) * Math.sin(theta)
-      ]);
-    }
-  }
-  for (let y = 0; y < rings; y++) {
-    for (let x = 0; x < segments; x++) {
-      const a = y * (segments + 1) + x + 1;
-      const b = a + segments + 1;
-      faces.push([a, b, a + 1], [a + 1, b, b + 1]);
-    }
-  }
-  return { vertices, faces };
+  return uvSphereMesh(radius, segments, rings);
 }
 
 function cylinderMesh(radius = 0.5, height = 1, segments = 32) {
