@@ -13,9 +13,9 @@ MCP endpoint: `https://threed-modelling-mcp.onrender.com/mcp`
 3. For a custom assembly, prepare named components and use `analyze_3d_scene` to check the plan before `build_3d_scene`.
 4. For organic surfaces, use `create_sculpted_model` with multiple clay-style strokes in one request.
 5. Inspect the inline four-angle model preview. Open the interactive viewer to rotate and zoom the actual GLB on a phone, tablet or desktop.
-6. Use the returned `model_id` with `refine_3d_model` to change specific parts without rebuilding the entire scene.
+6. Call `inspect_3d_model` with the returned `model_id` to check the built geometry; use `refine_3d_model` for targeted edits.
 
-The build tools return an inline preview image as well as download links. This makes the preview part of the normal AI workflow rather than an optional text URL.
+The build tools return an inline preview image as well as download links. The inspection tool provides geometry diagnostics for AI verification, but its topology checks are not a substitute for visual review or CAD validation. This makes the preview part of the normal AI workflow rather than an optional text URL.
 
 ## Main tools
 
@@ -24,12 +24,19 @@ The build tools return an inline preview image as well as download links. This m
 - `create_sculpted_model` — create an organic base mesh and apply multiple sculpting strokes in one AI call.
 - `refine_3d_model` — targeted move, rotate, scale, recolor, material, duplicate, mirror, delete and sculpt operations. Each edit creates a new version; the previous model remains available until expiry.
 - `analyze_3d_scene` — estimate geometry cost and flag duplicate component names or low resolution on curved parts before building.
+- `inspect_3d_model` — inspect the actual stored model by ID, with per-part bounds, surface area, topology, boundary edges, non-manifold edges and integrity warnings.
 - `get_model_preview` — retrieve the detailed four-angle preview and touch-friendly viewer for an earlier model ID.
 - `create_3d_primitive` — create one mesh, including curved tubes and rotational lathe profiles.
 - `get_ai_modeling_guide` — instruct the AI on planning, building, inspecting and refining.
 - `list_model_types`, `list_3d_tools`, `get_integration_status` — discover capabilities and presets.
 
-## Premium product modeling\n\nThe laptop preset now builds a multi-part product assembly: precision-rounded unibody and lid, separate display glass and bezel, individually raised keyboard keycaps in a fused mesh, trackpad layers, stereo speaker slots, camera and microphone details, hinges, side I/O, underside ventilation, service panel, feet, fasteners and exterior accents. Low, medium and high settings change actual generated geometry density.\n\nThis is still procedural geometry rather than photo-derived CAD: exact brand-specific dimensions, internal electronics, functional circuits, physically accurate hinge mechanics and production-ready manufacturing tolerances are not implied. The model is intended as a detailed editable visual asset.\n\n## Sculpting
+## Premium product modeling
+
+The laptop preset now builds a multi-part product assembly: precision-rounded unibody and lid, separate display glass and bezel, individually raised keyboard keycaps in a fused mesh, trackpad layers, stereo speaker slots, camera and microphone details, hinges, side I/O, underside ventilation, service panel, feet, fasteners and exterior accents. Low, medium and high settings change actual generated geometry density.
+
+This is still procedural geometry rather than photo-derived CAD: exact brand-specific dimensions, internal electronics, functional circuits, physically accurate hinge mechanics and production-ready manufacturing tolerances are not implied. The model is intended as a detailed editable visual asset.
+
+## Sculpting
 
 Sculpt tools support **clay, draw, inflate, move, pull, smooth, flatten, crease and pinch** brushes with X/Y/Z symmetry.
 
