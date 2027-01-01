@@ -248,7 +248,7 @@ function makeMcpServer() {
         return {name:part.name||part.primitive,mesh:worldMesh};
       });
       const report=analyzeModelQuality(geometryParts);
-      return {content:[{type:"text",text:"MORPHIX MODEL QUALITY REPORT\\n"+JSON.stringify(report,null,2)+"\\n\\nInterpretation: closedManifold is a topology indicator only; it does not prove correct dimensions, collision-free assembly, manufacturing suitability or visual realism. Boundary edges may be intentional for open surfaces."}]};
+      return {content:[{type:"text",text:"MORPHIX MODEL QUALITY REPORT\n"+JSON.stringify(report,null,2)+"\n\nInterpretation: closedManifold is a topology indicator only; it does not prove correct dimensions, collision-free assembly, manufacturing suitability or visual realism. Boundary edges may be intentional for open surfaces."}]};
     }catch(error){
       return {isError:true,content:[{type:"text",text:"Model inspection failed: "+error.message}]};
     }
