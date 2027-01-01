@@ -264,8 +264,8 @@ function monitor(p) {
   roundedBox(p,"screen_ui_footer",[0.06,1.03,0.118],[1.35,0.14,0.006],"#273e57",0.025,4);
   roundedBox(p,"monitor_status_led",[1.14,0.78,0.126],[0.035,0.025,0.006],C.lightBlue,0.008,3);
   roundedBox(p,"monitor_control_button",[1.18,0.68,0.11],[0.055,0.035,0.035],C.gray,0.01,3);
-  roundedBox(p,"stand_neck",[0,0.54,-0.015],[0.23,0.86,0.18],C.gray,0.04,4,{material:{metallic:0.68,roughness:0.3}});
-  roundedBox(p,"stand_base",[0,0.095,0.12],[1.25,0.14,0.68],C.dark,0.06,5,{material:{metallic:0.55,roughness:0.32}});
+  roundedBox(p,"monitor_stand_neck",[0,0.54,-0.015],[0.23,0.86,0.18],C.gray,0.04,4,{material:{metallic:0.68,roughness:0.3}});
+  roundedBox(p,"monitor_stand_base",[0,0.095,0.12],[1.25,0.14,0.68],C.dark,0.06,5,{material:{metallic:0.55,roughness:0.32}});
   roundedBox(p,"rear_vent_strip",[0,1.97,-0.091],[1.6,0.055,0.012],"#111820",0.018,3);
   for(let i=0;i<9;i++)roundedBox(p,"rear_vent_slot_"+i,[-0.68+i*0.17,1.97,-0.101],[0.075,0.012,0.006],C.gray,0.004,2);
   for(const x of [-0.95,0.95])roundedBox(p,"vesa_mount_"+x,[x,1.5,-0.1],[0.16,0.16,0.02],C.gray,0.025,3);
