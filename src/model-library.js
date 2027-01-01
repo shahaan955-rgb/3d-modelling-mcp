@@ -537,6 +537,47 @@ const generators = {
   rocket, airplane, bicycle
 };
 export const MODEL_TYPES = Object.keys(generators);
+
+/**
+ * Human- and agent-readable catalogue. This is exposed through MCP so an agent
+ * can select a suitable complete-object recipe before allocating geometry.
+ */
+const MODEL_DETAILS = {
+  laptop: ["electronics","Unibody notebook computer with keyboard, display, hinges, touchpad, ports, speakers and vents."],
+  smartphone: ["electronics","Slim phone with rounded frame, front glass, rear camera island, controls and screen layers."],
+  monitor: ["electronics","Desktop display with bezel, screen, camera, stand, vents and rear I/O."],
+  air_cooler: ["home_appliance","Evaporative air cooler with intake pad, fan rotor, protective grille, directional louvers, water reservoir, controls and casters."],
+  water_cooler: ["home_appliance","Bottle-fed water dispenser with hot/cold taps, dispensing niche, drip tray and storage cabinet."],
+  refrigerator: ["home_appliance","Two-compartment refrigerator with doors, handles, dispenser, shelves, door bins, controls and compressor vents."],
+  washing_machine: ["home_appliance","Front-load washing machine with control deck, porthole, glass, gasket, inner drum, detergent drawer and service hatch."],
+  house: ["architecture","Small gabled house with separated facade walls, foundation, entrance, windows, glazing, shutters, roof panels, tiles, chimney and porch."],
+  car: ["transport","Multi-part road car body with cabin glazing, wheels, lights, mirrors and bumpers."],
+  sports_car: ["transport","Low-profile sports car body with wheels, glazing, lighting and rear aero details."],
+  chair: ["furniture","Chair with seat, backrest, supports and legs."],
+  table: ["furniture","Table with top, structural legs and drawer detail."],
+  sofa: ["furniture","Sofa with base, back, arms and individual cushions."],
+  bed: ["furniture","Bed frame, mattress, headboard and pillows."],
+  bookshelf: ["furniture","Bookcase with side panels, shelves and individual books."],
+  desk_lamp: ["home","Adjustable lamp with base, stem, joint, shade and bulb."],
+  keyboard: ["electronics","Desktop keyboard with base, rows of individual keys and spacebar."],
+  mouse: ["electronics","Computer mouse with shell, seam and scroll wheel."],
+  headphones: ["electronics","Headphones with headband, ear cups and pads."],
+  robot: ["character","Robot with torso, head, sensors, arms, hands and legs."],
+  monster: ["character","Stylised creature with body, head, facial features, horns, limbs and spikes."],
+  tree: ["nature","Tree trunk and layered foliage."],
+  flower: ["nature","Stem, leaves, petals and central flower detail."],
+  mug: ["household","Mug body, drink surface and handle."],
+  bottle: ["household","Bottle body, neck and cap."],
+  rocket: ["transport","Rocket body, nose cone, fins, engine and flame."],
+  airplane: ["transport","Aircraft fuselage, wings, tail and engines."],
+  bicycle: ["transport","Bicycle wheels, frame, seat and handlebars."]
+};
+export const MODEL_CATALOG = MODEL_TYPES.map(type => ({
+  type,
+  category: MODEL_DETAILS[type]?.[0] || "general",
+  description: MODEL_DETAILS[type]?.[1] || type.replace(/_/g," ")+" procedural model.",
+  recommendedDetail: "high"
+}));
 export function createPresetParts(type, detail="medium", options={}) {
   const key=String(type||"").toLowerCase().replace(/[\s-]+/g,"_");
   const fn=generators[key];
