@@ -15,22 +15,121 @@ const torus = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
 const cone = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cone",n,pos,scale,color,{rotation,...extra});
 
-function laptop(p,d) {
-  const keyRows=d==="low"?3:d==="high"?5:4, cols=d==="low"?7:9;
-  box(p,"lower_chassis",[0,0,0],[2.5,.16,1.65],C.silver);
-  box(p,"keyboard_deck",[0,.09,-.18],[2.12,.025,.82],C.dark);
-  box(p,"trackpad",[0,.105,.73],[.72,.025,.42],C.gray);
-  box(p,"screen_back",[0,1.05,-.72],[2.5,1.78,.13],C.silver);
-  box(p,"display_glass",[0,1.05,-.645],[2.28,1.55,.018],C.black);
-  box(p,"screen_content",[0,1.05,-.63],[2.12,1.4,.012],C.blue);
-  sphere(p,"webcam",[0,1.91,-.62],[.035,.035,.02],C.black);
-  for(let r=0;r<keyRows;r++) for(let c=0;c<cols;c++)
-    box(p,"key_"+(r+1)+"_"+(c+1),[-.88+c*(1.76/(cols-1)),.13,-.47+r*.15],[.135,.045,.105],r===keyRows-1&&c===Math.floor(cols/2)?C.blue:C.gray);
-  for(const x of [-1.05,1.05]) box(p,"speaker_grille",[x,.12,.05],[.12,.025,.55],C.gray);
-  for(const x of [-.82,.82]) cyl(p,"hinge",[x,.18,-.72],[.16,.09,.09],C.dark,[90,0,0]);
-  for(let i=0;i<3;i++) box(p,"side_port_"+i,[-1.255,.015,-.45+i*.22],[.015,.055,.12],C.black);
-}
-function car(p,d,sport=false) {
+const roundedBox = (p, name, position, dimensions, color, bevel = 0.08, bevelSegments = 3, extra = {}) =>
+  part(p, "rounded_box", name, position, [1, 1, 1], color, {
+    width: dimensions[0], height: dimensions[1], depth: dimensions[2],
+    bevel_radius: bevel, bevel_segments: bevelSegments, ...extra
+  });
+function laptop(p, detail, options = {}) {
+  const style = ["ultrabook", "workstation", "gaming"].includes(options.style) ? options.style : "ultrabook";
+  const palette = style === "gaming"
+    ? { body: "#343b49", deck: "#202733", key: "#343c4b", accent: "#dc4b55", screen: "#142039", trim: "#68768b" }
+    : style === "workstation"
+      ? { body: "#4b515b", deck: "#252a32", key: "#414853", accent: "#5a9bd5", screen: "#172b43", trim: "#89929e" }
+      : { body: "#aeb8c4", deck: "#343b45", key: "#626d7b", accent: "#3978c8", screen: "#173b5b", trim: "#e0e5eb" };
+  const bodyColor = /^#[0-9a-fA-F]{6}$/.test(options.body_color || "") ? options.body_color : palette.body;
+  const accentColor = /^#[0-9a-fA-F]{6}$/.test(options.accent_color || "") ? options.accent_color : palette.accent;
+  const keyColor = palette.key;
+  const openAngle = clamp(Number(options.screen_angle ?? 110), 95, 135);
+  const lidDelta = 90 - openAngle;
+  const lidRadians = lidDelta * Math.PI / 180;
+  const lidPosition = ([x, y, z]) => {
+    const py = y - 0.105, pz = z + 0.82;
+    return [x, 0.105 + py * Math.cos(lidRadians) - pz * Math.sin(lidRadians),
+      -0.82 + py * Math.sin(lidRadians) + pz * Math.cos(lidRadians)];
+  };
+  const lidBox = (name, position, dimensions, color, bevel = 0.035, segments = 3) =>
+    roundedBox(p, name, lidPosition(position), dimensions, color, bevel, segments, { rotation: [lidDelta, 0, 0] });
+  const lidSphere = (name, position, scale, color) =>
+    sphere(p, name, lidPosition(position), scale, color, { rotation: [lidDelta, 0, 0] });
+
+  // Precision-machined lower enclosure and upper deck.
+  roundedBox(p, "unibody_aluminium_chassis", [0, 0, 0], [2.58, 0.15, 1.76], bodyColor, 0.075, 5);
+  roundedBox(p, "keyboard_deck", [0, 0.085, -0.08], [2.48, 0.025, 1.55], palette.deck, 0.045, 4);
+  roundedBox(p, "keyboard_recess", [0, 0.101, -0.19], [2.25, 0.012, 0.91], "#1b2028", 0.035, 3);
+
+  // Individually modelled keycaps. The key count scales with the requested detail.
+  const rowCount = detail === "low" ? 4 : 5;
+  const columnCount = detail === "low" ? 10 : detail === "high" ? 14 : 13;
+  let keyIndex = 0;
+  for (let row = 0; row < rowCount; row++) {
+    for (let column = 0; column < columnCount; column++) {
+      const pitchX = 2.15 / Math.max(1, columnCount - 1);
+      const x = -1.075 + column * pitchX;
+      const z = -0.54 + row * 0.155;
+      const special = row === rowCount - 1 && (column === Math.floor(columnCount / 2) || column === 0);
+      const keyWidth = special ? 0.16 : Math.min(0.145, pitchX * 0.88);
+      const color = row === 0 && column === 0 ? accentColor : keyColor;
+      roundedBox(p, "keycap_" + String(++keyIndex).padStart(2, "0"), [x, 0.132, z],
+        [keyWidth, 0.043, 0.112], color, 0.009, detail === "high" ? 4 : 3);
+      if (detail !== "low" && ((row * columnCount + column) % (detail === "high" ? 2 : 3) === 0)) {
+        roundedBox(p, "key_legend_" + keyIndex, [x, 0.155, z - 0.014],
+          [Math.min(0.045, keyWidth * 0.42), 0.004, 0.006], "#c8d1dc", 0.002, 2);
+      }
+    }
+  }
+
+  // Dedicated power/fingerprint sensor.
+  roundedBox(p, "power_fingerprint_key", [1.105, 0.127, -0.54], [0.105, 0.036, 0.12], accentColor, 0.012, 4);
+  roundedBox(p, "power_sensor_glass", [1.105, 0.147, -0.54], [0.055, 0.004, 0.065], "#202733", 0.008, 3);
+
+  // Recessed glass touchpad, border and subtle haptic mark.
+  roundedBox(p, "touchpad_bezel", [0, 0.105, 0.565], [0.83, 0.018, 0.455], "#6d7886", 0.035, 5);
+  roundedBox(p, "precision_glass_touchpad", [0, 0.117, 0.565], [0.785, 0.012, 0.408], "#a8b2bf", 0.03, 5);
+  roundedBox(p, "touchpad_haptic_mark", [0, 0.124, 0.72], [0.16, 0.003, 0.004], "#657180", 0.002, 2);
+
+  // Left/right speaker chambers and machined acoustic slots.
+  for (const side of [-1, 1]) {
+    roundedBox(p, "speaker_panel_" + side, [side * 1.145, 0.104, -0.015], [0.16, 0.012, 0.72], "#28303a", 0.025, 3);
+    for (let slot = 0; slot < (detail === "low" ? 4 : 7); slot++) {
+      roundedBox(p, "speaker_slot_" + side + "_" + slot,
+        [side * 1.145, 0.112, -0.29 + slot * 0.092], [0.075, 0.006, 0.012], "#0f141b", 0.004, 2);
+    }
+  }
+
+  // Cooling inlets, feet and service screws on the underside.
+  const ventCount = detail === "low" ? 6 : detail === "high" ? 14 : 10;
+  for (let i = 0; i < ventCount; i++) {
+    roundedBox(p, "underside_vent_" + i, [-0.72 + i * 1.44 / Math.max(1, ventCount - 1), -0.078, -0.48],
+      [0.075, 0.008, 0.23], "#171d25", 0.004, 2);
+  }
+  for (const x of [-1.03, 1.03]) for (const z of [-0.67, 0.67]) {
+    roundedBox(p, "rubber_isolation_foot_" + x + "_" + z, [x, -0.088, z], [0.32, 0.025, 0.16], "#252a31", 0.025, 3);
+    cyl(p, "chassis_service_screw_" + x + "_" + z, [x * 0.91, -0.077, z * 0.88],
+      [0.018, 0.006, 0.018], "#66717e", [0, 0, 0], { segments: 12 });
+  }
+
+  // I/O ports and rear exhaust details.
+  for (let i = 0; i < 3; i++) {
+    roundedBox(p, "left_io_port_" + i, [-1.296, 0.005, -0.48 + i * 0.24],
+      [0.012, 0.055, 0.105], "#111820", 0.006, 2);
+  }
+  for (let i = 0; i < 3; i++) {
+    roundedBox(p, "right_io_port_" + i, [1.296, 0.005, -0.38 + i * 0.24],
+      [0.012, 0.055, 0.105], "#111820", 0.006, 2);
+  }
+  roundedBox(p, "rear_exhaust_grille", [0, -0.005, -0.873], [1.35, 0.055, 0.018], "#1b222c", 0.007, 3);
+
+  // Dual precision hinges with metal mounts.
+  for (const x of [-0.78, 0.78]) {
+    roundedBox(p, "hinge_mount_" + x, [x, 0.112, -0.79], [0.34, 0.075, 0.16], "#68727e", 0.025, 4);
+    cyl(p, "hinge_barrel_" + x, [x, 0.145, -0.815], [0.19, 0.052, 0.052], "#46515e", [90, 0, 0], { segments: 28 });
+    roundedBox(p, "hinge_cap_" + x, [x, 0.145, -0.86], [0.075, 0.065, 0.035], bodyColor, 0.012, 3);
+  }
+
+  // Rotatable display lid: aluminium shell, black bezel, glass and designed interface.
+  lidBox("display_aluminium_lid", [0, 1.0, -0.82], [2.56, 1.79, 0.085], bodyColor, 0.07, 5);
+  lidBox("display_front_bezel", [0, 1.0, -0.767], [2.43, 1.66, 0.024], "#171c24", 0.045, 5);
+  lidBox("edge_to_edge_display_glass", [0, 1.0, -0.75], [2.34, 1.54, 0.012], "#070b11", 0.035, 5);
+  lidBox("display_active_pixels", [0, 1.0, -0.742], [2.29, 1.49, 0.007], palette.screen, 0.028, 4);
+  lidBox("screen_top_status_bar", [0, 1.68, -0.737], [2.20, 0.055, 0.006], "#263e58", 0.012, 3);
+  lidBox("screen_wallpaper_highlight", [-0.43, 0.98, -0.736], [0.72, 0.62, 0.006], accentColor, 0.12, 4);
+  lidBox("screen_widget_panel", [0.68, 0.98, -0.736], [0.43, 0.78, 0.006], "#273d55", 0.035, 4);
+  lidBox("screen_dock", [0, 0.32, -0.735], [1.12, 0.075, 0.006], "#6e879f", 0.025, 4);
+  lidBox("screen_lower_trim", [0, 0.105, -0.755], [0.74, 0.025, 0.012], palette.trim, 0.008, 3);
+  lidSphere("camera_lens", [0, 1.79, -0.75], [0.025, 0.025, 0.012], "#090d13");
+  lidSphere("ambient_light_sensor", [0.085, 1.79, -0.75], [0.012, 0.012, 0.008], "#4a647a");
+}function car(p,d,sport=false) {
   const body=sport?C.red:C.blue;
   box(p,"lower_body",[0,.48,0],[3.5,.48,1.45],body);
   box(p,"hood",[1.15,.72,0],[1.1,.12,1.42],body);
@@ -207,12 +306,12 @@ const generators = {
   rocket, airplane, bicycle
 };
 export const MODEL_TYPES = Object.keys(generators);
-export function createPresetParts(type, detail="medium") {
+export function createPresetParts(type, detail="medium", options={}) {
   const key=String(type||"").toLowerCase().replace(/[\s-]+/g,"_");
   const fn=generators[key];
   if(!fn) throw new Error("Unknown model type '"+type+"'. Use list_model_types to see supported models.");
   const parts=[];
-  fn(parts,detail);
-  if(parts.length>60) throw new Error("Preset generated too many components; reduce detail level.");
+  fn(parts,detail,options);
+  if(parts.length>180) throw new Error("Preset generated too many components; reduce detail level.");
   return parts;
 }
