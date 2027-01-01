@@ -74,8 +74,8 @@ test("AI-first house preset contains architectural assemblies",()=>{
   const names=new Set(parts.map(part=>part.name));
   assert.ok(parts.length>=70 && parts.length<=180);
   for(const name of [
-    "reinforced_foundation","front_left_wall","rear_wall","entrance_door",
-    "front_window_glass_-0_91","pitched_roof_panel_-1","roof_ridge_cap",
+    "reinforced_foundation","front_outer_pier_-1","front_window_sill_wall_-1","door_header","rear_wall","entrance_door",
+    "front_window_glass_-0_91","side_window_header_-1","pitched_roof_panel_-1","roof_ridge_cap",
     "brick_chimney","porch_canopy"
   ]) assert.ok(names.has(name),"missing architectural component: "+name);
 });
