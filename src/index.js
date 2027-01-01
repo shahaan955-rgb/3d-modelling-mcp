@@ -319,11 +319,13 @@ function makeMcpServer() {
     name:z.string().max(80).optional()
   },async({model_type,detail,style,screen_angle,body_color,accent_color,name})=>{
     try {
+      const startedAt=process.hrtime.bigint();
       const parts=createPresetParts(model_type,detail,{style,screen_angle,body_color,accent_color});
       const modelName=name||model_type;
       const result=buildScene(modelName,parts);
+      result.stats.generationMs=Number((Number(process.hrtime.bigint()-startedAt)/1e6).toFixed(2));
       const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:modelContent("Created complete preset "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\nInspect the full model preview before delivery. Use refine_3d_model to edit individual components.",result,id)};
+      return {content:modelContent("Created complete preset "+modelName+" ("+detail+" detail).\nMeasured generation, validation, preview and export time: "+result.stats.generationMs+" ms\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nTriangles: "+result.stats.triangles+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\nInspect the actual model preview before delivery. Use refine_3d_model to edit individual components.",result,id)};
     } catch(error) {
       return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
     }
