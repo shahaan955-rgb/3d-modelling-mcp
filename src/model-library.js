@@ -16,11 +16,19 @@ const torus = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
 const cone = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cone",n,pos,scale,color,{rotation,...extra});
 
-const roundedBox = (p, name, position, dimensions, color, bevel = 0.08, bevelSegments = 3, extra = {}) =>
-  part(p, "rounded_box", name, position, [1, 1, 1], color, {
+const roundedBox = (p, name, position, dimensions, color, bevel = 0.08, bevelSegments = 3, extra = {}) => {
+  const metal = /aluminium|chassis|hinge|service_screw|screw|trim/.test(name);
+  const glass = /glass|display_active_pixels|touchpad|sensor/.test(name);
+  const material = metal
+    ? { metallic: 0.82, roughness: 0.27 }
+    : glass
+      ? { metallic: 0.08, roughness: 0.12 }
+      : { metallic: 0.12, roughness: 0.48 };
+  return part(p, "rounded_box", name, position, [1, 1, 1], color, {
     width: dimensions[0], height: dimensions[1], depth: dimensions[2],
-    bevel_radius: bevel, bevel_segments: bevelSegments, ...extra
+    bevel_radius: bevel, bevel_segments: bevelSegments, material, ...extra
   });
+};
 function laptop(p, detail, options = {}) {
   const style = ["ultrabook", "workstation", "gaming"].includes(options.style) ? options.style : "ultrabook";
   const palette = style === "gaming"
@@ -97,7 +105,7 @@ function laptop(p, detail, options = {}) {
   for (const x of [-1.03, 1.03]) for (const z of [-0.67, 0.67]) {
     roundedBox(p, "rubber_isolation_foot_" + x + "_" + z, [x, -0.088, z], [0.32, 0.025, 0.16], "#252a31", 0.025, 3);
     cyl(p, "chassis_service_screw_" + x + "_" + z, [x * 0.91, -0.077, z * 0.88],
-      [0.018, 0.006, 0.018], "#66717e", [0, 0, 0], { segments: 12 });
+      [0.018, 0.006, 0.018], "#66717e", [0, 0, 0], { segments: 12, material: { metallic: 0.9, roughness: 0.24 } });
   }
 
   // I/O ports and rear exhaust details.
@@ -114,7 +122,7 @@ function laptop(p, detail, options = {}) {
   // Dual precision hinges with metal mounts.
   for (const x of [-0.78, 0.78]) {
     roundedBox(p, "hinge_mount_" + x, [x, 0.112, -0.79], [0.34, 0.075, 0.16], "#68727e", 0.025, 4);
-    cyl(p, "hinge_barrel_" + x, [x, 0.145, -0.815], [0.19, 0.052, 0.052], "#46515e", [90, 0, 0], { segments: 28 });
+    cyl(p, "hinge_barrel_" + x, [x, 0.145, -0.815], [0.19, 0.052, 0.052], "#46515e", [90, 0, 0], { segments: 28, material: { metallic: 0.88, roughness: 0.2 } });
     roundedBox(p, "hinge_cap_" + x, [x, 0.145, -0.86], [0.075, 0.065, 0.035], bodyColor, 0.012, 3);
   }
 
