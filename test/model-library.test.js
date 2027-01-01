@@ -51,3 +51,16 @@ test("laptop design style and lid angle affect generated model parameters",()=>{
   assert.notDeepEqual(silverScreen.position,gamingScreen.position);
   assert.notDeepEqual(silverScreen.rotation,gamingScreen.rotation);
 });
+
+test("smartphone and monitor presets use reusable bevelled product geometry",()=>{
+  const phone=createPresetParts("smartphone","high");
+  const monitor=createPresetParts("monitor","high");
+  const phoneNames=new Set(phone.map(part=>part.name));
+  const monitorNames=new Set(monitor.map(part=>part.name));
+  assert.ok(phone.filter(part=>part.primitive==="rounded_box").length>=15);
+  assert.ok(monitor.filter(part=>part.primitive==="rounded_box").length>=15);
+  for(const name of ["rounded_unibody_frame","edge_to_edge_front_glass","rear_camera_island","rear_camera_ring_0","charging_port"])
+    assert.ok(phoneNames.has(name),"missing phone assembly: "+name);
+  for(const name of ["monitor_rear_chassis","front_bezel","wide_gamut_display_glass","monitor_stand_neck","rear_vent_strip"])
+    assert.ok(monitorNames.has(name),"missing monitor assembly: "+name);
+});
