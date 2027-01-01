@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --check src/index.js && node --check src/ai-mesh.js && node --check src/geometry.js && node --check src/mesh-exports.js && node --check src/preview.js && node --test",
-    "benchmark:laptop": "node scripts/benchmark-laptop.js"
+    "benchmark:laptop": "node --expose-gc scripts/benchmark-laptop.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
