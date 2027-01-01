@@ -591,7 +591,7 @@ export const MODEL_CATALOG = MODEL_TYPES.map(type => ({
 }));
 
 const PRESET_ALIASES = [
-  ["air cooler","air_cooler"],["desert cooler","air_cooler"],["evaporative cooler","air_cooler"],["aircooler","air_cooler"],
+  ["air cooler","air_cooler"],["desert cooler","air_cooler"],["evaporative cooler","air_cooler"],["portable cooler","air_cooler"],["aircooler","air_cooler"],["cooler","air_cooler"],
   ["water cooler","water_cooler"],["water dispenser","water_cooler"],["bottle cooler","water_cooler"],
   ["washing machine","washing_machine"],["front load washer","washing_machine"],["washer","washing_machine"],
   ["refrigerator","refrigerator"],["fridge","refrigerator"],["double door fridge","refrigerator"],
@@ -610,10 +610,10 @@ const PRESET_ALIASES = [
 
 /** Route common natural-language object names to a complete preset recipe. */
 export function resolvePresetType(prompt="", preferredType) {
-  const normalize = value => String(value||"").toLowerCase().trim().replace(/[\\s-]+/g,"_");
+  const normalize = value => String(value||"").toLowerCase().trim().replace(/[\s-]+/g,"_");
   const preferred = normalize(preferredType);
   if (MODEL_TYPES.includes(preferred)) return preferred;
-  const text = " " + String(prompt||"").toLowerCase().replace(/[_-]+/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\\s+/g," ").trim() + " ";
+  const text = " " + String(prompt||"").toLowerCase().replace(/[_-]+/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim() + " ";
   for (const [alias,type] of PRESET_ALIASES) {
     if (text.includes(" "+alias+" ")) return type;
   }
