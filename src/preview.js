@@ -11,12 +11,21 @@ const views=[
 ];
 function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));}
 export function renderDetailedPreview(parts,title,getMesh,transformPoint){
-  const records=[];
-  for(const part of parts){
-    const m=getMesh(part),color=hexRgb(/^#[0-9a-fA-F]{6}$/.test(part.color||"")?part.color:"#9aa4b2");
-    for(const face of m.faces){
-      if(face.length<3)continue;
-      const points=face.map(index=>transformPoint(m.vertices[index-1],part));
+  const records=[],worldPoints=[];
+  let sourceFaces=0,faceCursor=0;
+  const allParts=parts.map(part=>({part,mesh:getMesh(part),color:hexRgb(/^#[0-9a-fA-F]{6}$/.test(part.color||"")?part.color:"#9aa4b2")}));
+  for(const entry of allParts){
+    const {part,mesh,color}=entry;
+    for(const vertex of mesh.vertices)worldPoints.push(transformPoint(vertex,part));
+    sourceFaces+=mesh.faces.length;
+  }
+  const previewStride=Math.max(1,Math.ceil(sourceFaces/8000));
+  for(const entry of allParts){
+    const {part,mesh,color}=entry;
+    for(const face of mesh.faces){
+      const cursor=faceCursor++;
+      if(face.length<3 || cursor%previewStride!==0)continue;
+      const points=face.map(index=>transformPoint(mesh.vertices[index-1],part));
       const n=unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));
       records.push({points,color,n});
     }
@@ -25,19 +34,18 @@ export function renderDetailedPreview(parts,title,getMesh,transformPoint){
   const panel=(view,index)=>{
     const col=index%2,row=Math.floor(index/2),x0=margin+col*(pw+30),y0=margin+row*(ph+30);
     const projected=records.map(f=>({...f,p:f.points.map(view.project)}));
-    const all=projected.flatMap(f=>f.p),minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x));
+    const all=worldPoints.map(view.project),minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x));
     const minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y));
     const spanX=Math.max(0.001,maxX-minX),spanY=Math.max(0.001,maxY-minY);
     const scale=Math.min((pw-100)/spanX,(ph-145)/spanY),ox=x0+pw/2-(minX+maxX)*scale/2,oy=y0+ph/2+20-(minY+maxY)*scale/2;
-    const stride=Math.max(1,Math.ceil(projected.length/9000));
-    const chosen=projected.filter((_,i)=>i%stride===0).sort((a,b)=>a.p.reduce((s,p)=>s+p.d,0)-b.p.reduce((s,p)=>s+p.d,0));
+    const chosen=projected.sort((a,b)=>a.p.reduce((s,p)=>s+p.d,0)-b.p.reduce((s,p)=>s+p.d,0));
     const polys=chosen.map(f=>{
       const diffuse=clamp(0.38+0.62*Math.max(0,Math.abs(f.n.reduce((s,v,i)=>s+v*view.light[i],0))),0.28,1);
       const fill="rgb("+f.color.map(v=>Math.round(v*255*diffuse)).join(",")+")";
       const points=f.p.map(p=>(ox+p.x*scale).toFixed(1)+","+(oy+p.y*scale).toFixed(1)).join(" ");
       return '<polygon points="'+points+'" fill="'+fill+'" stroke="#15202b" stroke-opacity=".56" stroke-width="1.05" stroke-linejoin="round"/>';
     }).join("");
-    return '<g><rect x="'+x0+'" y="'+y0+'" width="'+pw+'" height="'+ph+'" rx="24" fill="#f7f9fc" stroke="#cbd5e1" stroke-width="2"/><text x="'+(x0+28)+'" y="'+(y0+48)+'" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="2" fill="#253244">'+view.name+'</text><text x="'+(x0+pw-28)+'" y="'+(y0+46)+'" text-anchor="end" font-family="Arial,sans-serif" font-size="15" fill="#64748b">'+chosen.length.toLocaleString()+" faces shown"+'</text><ellipse cx="'+(x0+pw/2)+'" cy="'+(y0+ph-62)+'" rx="'+Math.min(pw*.28,Math.max(30,spanX*scale*.27)).toFixed(1)+'" ry="13" fill="#64748b" opacity=".13"/>'+polys+'</g>';
+    return '<g><rect x="'+x0+'" y="'+y0+'" width="'+pw+'" height="'+ph+'" rx="24" fill="#f7f9fc" stroke="#cbd5e1" stroke-width="2"/><text x="'+(x0+28)+'" y="'+(y0+48)+'" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="2" fill="#253244">'+view.name+'</text><text x="'+(x0+pw-28)+'" y="'+(y0+46)+'" text-anchor="end" font-family="Arial,sans-serif" font-size="15" fill="#64748b">'+chosen.length.toLocaleString()+" of "+sourceFaces.toLocaleString()+" faces"+'</text><ellipse cx="'+(x0+pw/2)+'" cy="'+(y0+ph-62)+'" rx="'+Math.min(pw*.28,Math.max(30,spanX*scale*.27)).toFixed(1)+'" ry="13" fill="#64748b" opacity=".13"/>'+polys+'</g>';
   };
   const panels=views.map(panel).join("");
   const titleSafe=esc(title).slice(0,96);
