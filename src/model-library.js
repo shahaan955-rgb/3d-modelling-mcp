@@ -589,6 +589,37 @@ export const MODEL_CATALOG = MODEL_TYPES.map(type => ({
   description: MODEL_DETAILS[type]?.[1] || type.replace(/_/g," ")+" procedural model.",
   recommendedDetail: "high"
 }));
+
+const PRESET_ALIASES = [
+  ["air cooler","air_cooler"],["desert cooler","air_cooler"],["evaporative cooler","air_cooler"],["aircooler","air_cooler"],
+  ["water cooler","water_cooler"],["water dispenser","water_cooler"],["bottle cooler","water_cooler"],
+  ["washing machine","washing_machine"],["front load washer","washing_machine"],["washer","washing_machine"],
+  ["refrigerator","refrigerator"],["fridge","refrigerator"],["double door fridge","refrigerator"],
+  ["smartphone","smartphone"],["mobile phone","smartphone"],["cell phone","smartphone"],["phone","smartphone"],
+  ["laptop","laptop"],["notebook computer","laptop"],["notebook","laptop"],
+  ["computer monitor","monitor"],["desktop monitor","monitor"],["monitor","monitor"],
+  ["sports car","sports_car"],["race car","sports_car"],["car","car"],["vehicle","car"],
+  ["house","house"],["home","house"],["cottage","house"],
+  ["office chair","chair"],["chair","chair"],["desk","table"],["table","table"],
+  ["couch","sofa"],["sofa","sofa"],["bed","bed"],["bookshelf","bookshelf"],["bookcase","bookshelf"],
+  ["headphones","headphones"],["headset","headphones"],["keyboard","keyboard"],["computer mouse","mouse"],
+  ["desk lamp","desk_lamp"],["lamp","desk_lamp"],["mug","mug"],["bottle","bottle"],
+  ["robot","robot"],["monster","monster"],["tree","tree"],["flower","flower"],
+  ["rocket","rocket"],["airplane","airplane"],["bicycle","bicycle"]
+].sort((a,b)=>b[0].length-a[0].length);
+
+/** Route common natural-language object names to a complete preset recipe. */
+export function resolvePresetType(prompt="", preferredType) {
+  const normalize = value => String(value||"").toLowerCase().trim().replace(/[\\s-]+/g,"_");
+  const preferred = normalize(preferredType);
+  if (MODEL_TYPES.includes(preferred)) return preferred;
+  const text = " " + String(prompt||"").toLowerCase().replace(/[_-]+/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\\s+/g," ").trim() + " ";
+  for (const [alias,type] of PRESET_ALIASES) {
+    if (text.includes(" "+alias+" ")) return type;
+  }
+  return null;
+}
+
 export function createPresetParts(type, detail="medium", options={}) {
   const key=String(type||"").toLowerCase().replace(/[\s-]+/g,"_");
   const fn=generators[key];
