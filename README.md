@@ -2,7 +2,7 @@
 
 ![MORPHIX logo](https://threed-modelling-mcp.onrender.com/morphix.svg)
 
-**MORPHIX 1.3.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
+**MORPHIX 1.4.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
 
 MCP endpoint: `https://threed-modelling-mcp.onrender.com/mcp`
 
@@ -19,15 +19,22 @@ The build tools return an inline preview image as well as download links. This m
 
 ## Main tools
 
-- `create_model` — generate a complete preset asset: laptop, car, sports car, chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone, monitor, keyboard, mouse, headphones, desk lamp, sofa, bed, bookshelf, rocket, airplane and bicycle.
+- `create_model` — generate a complete preset asset in one call. The upgraded laptop supports ultrabook, workstation and gaming styles, a configurable screen angle, individual rounded keycaps and legends, touchpad, layered display, dual hinges, I/O ports, speaker slots, vents and underside feet. Other presets include cars, furniture, robots, phones, monitors, keyboards and more.
 - `build_3d_scene` — assemble custom multi-part objects from named components.
 - `create_sculpted_model` — create an organic base mesh and apply multiple sculpting strokes in one AI call.
 - `refine_3d_model` — targeted move, rotate, scale, recolor, material, duplicate, mirror, delete and sculpt operations. Each edit creates a new version; the previous model remains available until expiry.
-- `analyze_3d_scene` — estimate geometry cost and flag duplicate component names or low resolution on curved parts before building.
+- `analyze_3d_scene` — estimate geometry cost and flag duplicate component names, invalid mesh data, degenerate triangles and low resolution on curved parts before building.
+- `validate_3d_model` — inspect a stored model's mesh integrity, including invalid indices, non-finite vertices, degenerate triangles, duplicate faces, boundary edges and non-manifold edges.
 - `get_model_preview` — retrieve the detailed four-angle preview and touch-friendly viewer for an earlier model ID.
 - `create_3d_primitive` — create one mesh, including curved tubes and rotational lathe profiles.
 - `get_ai_modeling_guide` — instruct the AI on planning, building, inspecting and refining.
 - `list_model_types`, `list_3d_tools`, `get_integration_status` — discover capabilities and presets.
+
+## AI-first product modelling (1.4.0)
+
+MORPHIX 1.4 adds a reusable bevelled rounded-box geometry primitive and a mesh-integrity validator. The laptop preset is now a multi-part product assembly rather than a few large blocks: it includes an aluminium-style chassis, separately modelled rounded keycaps, selected key legends, a recessed touchpad, layered bezel/glass/display surfaces, a configurable lid opening angle with dual hinges, side I/O details, speaker slots, cooling vents, rubber feet and service fasteners. Select `style` as `ultrabook`, `workstation` or `gaming`; optional `body_color` and `accent_color` values accept six-digit hex colours. The screen-angle parameter is constrained to 95–135 degrees.
+
+For an AI agent, one `create_model` call can generate the full laptop. The model returns the same real GLB/STL/OBJ geometry, four-angle preview and mobile viewer links as other models. `validate_3d_model` reports structural diagnostics; boundary edges can be intentional for open surfaces and should be interpreted in context.
 
 ## Sculpting
 
@@ -67,7 +74,7 @@ MORPHIX is a procedural geometry and vertex-sculpt engine. It is **not** an LLM,
 
 The sculpt engine provides vertex-level brushes and symmetry, but does not yet offer voxel remeshing, dynamic topology, multiresolution sculpt layers, UV unwrapping, texture painting, rigging, animation, physics, CAD constraints, automatic retopology or a full PBR render engine. The mobile viewer is for inspecting and manipulating the camera around a model; it is not yet a complete mobile modeling workspace with direct on-screen sculpt brushes.
 
-Current scene limits: 60 parts and 180,000 faces. Use high resolution on prominent forms, not on every small detail.
+Current scene limits: 180 parts and 180,000 faces. These limits are safety boundaries, not a recommendation to fill every model with unnecessary geometry. Use high resolution on prominent forms, not on every small detail.
 
 ## Run locally
 
