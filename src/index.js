@@ -219,7 +219,7 @@ const partSchema=z.object({
 });
 function makeMcpServer() {
   const base=publicBaseUrl();
-  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.2.0",description:"AI-first procedural 3D modelling engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
+  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.3.0",description:"AI-first procedural 3D modelling and sculpting engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
   server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_ai_modeling_guide, get_integration_status. MORPHIX exposes its name and logo through MCP server metadata when the client supports server icons. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX (AI 3D Model Engine) creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials with a geometry-derived SVG preview. It is not a Blender runtime or neural text-to-3D system. AI clients should call get_ai_modeling_guide first, then use create_model for presets or build_3d_scene for custom part plans."}]}));
 
@@ -251,7 +251,7 @@ function makeMcpServer() {
       const modelName=name||model_type;
       const result=buildScene(modelName,parts);
       const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nActual geometry preview: "+base+".svg\n\nThe SVG preview is rendered from the generated mesh geometry. Download the OBJ and MTL together."}]};
+      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\n\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nActual geometry preview: "+base+".svg\n\nUse refine_3d_model with this model ID to edit individual components."}]};
     } catch(error) {
       return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
     }
@@ -271,7 +271,7 @@ function makeMcpServer() {
   },async(args)=>{
     const result=buildScene(args.name||args.primitive,[{...args,position:[0,0,0]}]);
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nPreview: "+base+".svg\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
+    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nModel ID: "+id+"\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nPreview: "+base+".svg\nUse GLB for scene interchange, STL for mesh/printing workflows, or OBJ with its matching MTL."}]};
   });
   server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
@@ -279,7 +279,7 @@ function makeMcpServer() {
   },async({name,parts})=>{
     try{
       const result=buildScene(name,parts),id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\nPreview: "+base+".svg\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Colours and basic specular, roughness-derived shininess, opacity and emissive hints are written to MTL; support varies by OBJ importer and this is not a full PBR pipeline. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
+      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\n\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nPreview: "+base+".svg\n\nUse GLB for interchange, STL for triangle-mesh/printing workflows, or OBJ with its matching MTL. MTL values are basic classic-material hints, not a full PBR render. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]}};
   });
 
@@ -383,15 +383,17 @@ function makeMcpServer() {
 }
 app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.3.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
-  const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg)$/i);
+  const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg|stl|glb)$/i);
   if(!match)return res.status(404).send("Model not found");
   const item=generatedModels.get(match[1]);
   if(!item||Date.now()-item.createdAt>MODEL_TTL_MS){generatedModels.delete(match[1]);return res.status(404).send("Model link expired. Generate the model again.");}
   const ext=match[2].toLowerCase();
-  res.setHeader("Content-Type",ext==="svg"?"image/svg+xml; charset=utf-8":"text/plain; charset=utf-8");
-  if(ext!=="svg") res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
+  const contentType=ext==="svg"?"image/svg+xml; charset=utf-8":ext==="glb"?"model/gltf-binary":ext==="stl"?"model/stl":"text/plain; charset=utf-8";
+  res.setHeader("Content-Type",contentType);
+  if(ext!=="svg")res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
   res.setHeader("Cache-Control","no-store");
-  return res.send((ext==="obj"?item.objText:ext==="mtl"?item.mtlText:item.previewSvg).replace("MODEL_MATERIALS.mtl",match[1]+".mtl"));
+  const output=ext==="obj"?item.objText:ext==="mtl"?item.mtlText:ext==="stl"?item.stlText:ext==="glb"?item.glbBuffer:item.previewSvg;
+  return res.send(ext==="obj"?output.replace("MODEL_MATERIALS.mtl",match[1]+".mtl"):output);
 });
 app.all("/mcp",async(req,res)=>{
   const server=makeMcpServer(),transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
@@ -400,4 +402,4 @@ app.all("/mcp",async(req,res)=>{
   catch(error){console.error("MCP request failed:",error);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.2.0 listening on "+port));
+app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.3.0 listening on "+port));
