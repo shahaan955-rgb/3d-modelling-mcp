@@ -16,7 +16,7 @@ const cone = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cone",n,pos,scale,color,{rotation,...extra});
 
 function laptop(p,d) {
-  const k=d==="high"?0.92:1, keyRows=d==="low"?3:5, cols=d==="low"?7:10;
+  const keyRows=d==="low"?3:d==="high"?5:4, cols=d==="low"?7:9;
   box(p,"lower_chassis",[0,0,0],[2.5,.16,1.65],C.silver);
   box(p,"keyboard_deck",[0,.09,-.18],[2.12,.025,.82],C.dark);
   box(p,"trackpad",[0,.105,.73],[.72,.025,.42],C.gray);
