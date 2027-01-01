@@ -192,7 +192,7 @@ function makeMcpServer() {
       const modelName=name||model_type;
       const result=buildScene(modelName,parts);
       const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\\nComponents: "+result.stats.parts+"\\nVertices: "+result.stats.vertices+"\\nFaces: "+result.stats.faces+"\\n\\nOBJ: "+base+".obj\\nMTL: "+base+".mtl\\nActual geometry preview: "+base+".svg\\n\\nThe SVG preview is rendered from the generated mesh geometry. Download the OBJ and MTL together."}]};
+      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nActual geometry preview: "+base+".svg\n\nThe SVG preview is rendered from the generated mesh geometry. Download the OBJ and MTL together."}]};
     } catch(error) {
       return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
     }
