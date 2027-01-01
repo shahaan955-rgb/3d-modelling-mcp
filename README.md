@@ -2,6 +2,20 @@
 
 A remote Model Context Protocol server for AI-assisted procedural 3D modelling. It turns a structured scene plan into a multi-part Wavefront OBJ model with a matching MTL material file.
 
+## Main capabilities
+
+### `create_model`
+
+Create a complete preset model in one MCP call. Supported presets include laptop, car, sports_car, chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone, monitor, keyboard, mouse, headphones, desk_lamp, sofa, bed, bookshelf, rocket, airplane and bicycle. Choose `low`, `medium` or `high` detail. The preset builder creates named multi-part geometry, not a generic placeholder cube.
+
+### `list_model_types`
+
+Discover the built-in model presets.
+
+### Geometry-derived preview
+
+Every generated scene now includes an SVG preview produced by projecting the actual generated mesh faces. It is a lightweight shaded preview, not a Blender photorealistic render.
+
 ## Main capability: build_3d_scene
 
 AI clients can create a complete object in one tool call by describing its parts. Each part supports:
@@ -17,7 +31,7 @@ The intended AI workflow is: plan the object's silhouette and proportions, decom
 ## Tools
 
 - `build_3d_scene` — build a complete multi-part model in one call.
-- `create_3d_primitive` — create one detailed primitive.
+- `create_3d_primitive` — create one detailed primitive.\n- `create_model` — generate a complete predefined multi-part object.\n- `list_model_types` — discover available object presets.
 - `list_3d_tools` — list available tools.
 - `get_integration_status` — explain capabilities and limitations.
 
@@ -40,7 +54,7 @@ The server listens on port 3000 by default (or the `PORT` environment variable).
 
 - `GET /health` — health and version check.
 - `/mcp` — Streamable HTTP MCP endpoint.
-- `GET /models/:id.obj` and `GET /models/:id.mtl` — temporary model downloads.
+- `GET /models/:id.obj` and `GET /models/:id.mtl` — temporary model downloads.\n- `GET /models/:id.svg` — geometry-derived SVG preview.
 
 ## Render deployment
 
@@ -50,4 +64,4 @@ The root `render.yaml` configures a Node web service with `npm install`, `npm st
 
 This is a procedural mesh generator, not Blender running remotely and not a neural text-to-3D model. The AI client must translate the user's prompt into a structured list of parts and transforms. It can produce useful stylized and hard-surface assets, but it does not provide sculpting brushes, texture painting, UV unwrapping, rigging, animation, physics, photorealistic material maps or automatic topology repair.
 
-It exports OBJ/MTL only. It does not directly control the buttons or scene of a separate Android 3D modelling app. Import the downloaded OBJ manually into an editor that supports OBJ/MTL. A working MCP URL also does not guarantee that a given AI app supports remote MCP or that the user's account is eligible to connect it.
+It currently exports OBJ/MTL plus a lightweight SVG preview. It does not yet export GLB, STL or BLEND. It does not directly control the buttons or scene of a separate Android 3D modelling app. Import the downloaded OBJ manually into an editor that supports OBJ/MTL. A working MCP URL also does not guarantee that a given AI app supports remote MCP or that the user's account is eligible to connect it.
