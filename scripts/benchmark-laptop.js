@@ -116,3 +116,9 @@ const summary = {
   within60SecondTarget: finished - totalStart <= 60000
 };
 console.log(JSON.stringify(summary, null, 2));
+if (summary.invalidParts > 0 || summary.degenerateTriangles > 0) {
+  throw new Error("Laptop benchmark failed mesh integrity checks.");
+}
+if (!summary.within60SecondTarget) {
+  throw new Error("High-detail laptop generation exceeded the 60-second target.");
+}
