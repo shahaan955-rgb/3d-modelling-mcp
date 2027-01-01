@@ -20,9 +20,11 @@ The build tools return an inline preview image as well as download links. This m
 ## Main tools
 
 - `get_modeling_catalog` — return AI-readable categories and descriptions of every complete-object recipe.
+- `generate_asset` — one-call natural-language router for complete presets such as a laptop, phone, house, air cooler, water dispenser, refrigerator or washing machine.
 - `create_model` — generate a complete preset asset in one call. The upgraded laptop supports ultrabook, workstation and gaming styles, a configurable screen angle, individual rounded keycaps and legends, touchpad, layered display, dual hinges, I/O ports, speaker slots, vents and underside feet. The house preset includes independently named walls, foundation, windows, shutters, gabled roof panels, tiles, chimney and porch. Appliance presets include an evaporative air cooler, water dispenser, refrigerator and front-load washing machine. Other presets include cars, furniture, robots, phones, monitors, keyboards and more.
 - `build_3d_scene` — assemble custom multi-part objects from named components.
 - `create_sculpted_model` — create an organic base mesh and apply multiple sculpting strokes in one AI call.
+- `get_model_structure` — inspect semantic assembly groups and exact component names before editing.
 - `refine_3d_model` — targeted move, rotate, scale, recolor, material, duplicate, mirror, delete and sculpt operations. Each edit creates a new version; the previous model remains available until expiry.
 - `analyze_3d_scene` — estimate geometry cost and flag duplicate component names, invalid mesh data, degenerate triangles and low resolution on curved parts before building.
 - `validate_3d_model` — inspect a stored model's mesh integrity, including invalid indices, non-finite vertices, degenerate triangles, duplicate faces, boundary edges and non-manifold edges.
@@ -42,7 +44,7 @@ For an AI agent, one `create_model` call can generate each complete preset, with
 - **Electronics:** detailed laptop variants, smartphone and monitor.
 - **Vehicles, furniture, characters and household objects:** the remaining reusable presets.
 
-The new `get_modeling_catalog` tool gives the AI a description of every preset and its main assemblies. The new `extrude` primitive builds closed solid geometry from convex or concave 2D profiles, making architectural outlines and custom panels easier to construct. `validate_3d_model` reports structural diagnostics; boundary edges can be intentional for open surfaces and should be interpreted in context.
+The new `get_modeling_catalog` tool gives the AI a description of every preset and its main assemblies; `generate_asset` accepts a natural-language brief and routes common object names to a complete preset in one call. Generated components are assigned semantic groups and material-aware PBR defaults. GLB exports preserve the hierarchy as parent nodes, and `get_model_structure` returns exact component names for AI-directed refinement. The new `extrude` primitive builds closed solid geometry from convex or concave 2D profiles, making architectural outlines and custom panels easier to construct. `validate_3d_model` reports structural diagnostics; boundary edges can be intentional for open surfaces and should be interpreted in context.
 
 The laptop benchmark remains a repeatable high-detail performance baseline. Its timings are measured on the CI runner, not assumed to match every deployment.
 
