@@ -46,7 +46,7 @@ test("non-manifold shared edges are detected",()=>{
 
 test("non-finite coordinates are reported without crashing",()=>{
   const report=analyzeMeshQuality({vertices:[[0,0,0],[1,0,0],[0,Infinity,0]],faces:[[1,2,3]]});
-  assert.equal(report.integrity.nonFiniteVertices,undefined);
+  assert.equal(report.integrity.nonFiniteVertices,1);
   assert.equal(report.warnings.some(w=>w.includes("non-finite")),true);
   assert.equal(report.integrity.invalidFaces,1);
 });
