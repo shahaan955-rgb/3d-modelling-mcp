@@ -233,6 +233,7 @@ function buildScene(name, parts) {
 }
 const partSchema=z.object({
   name:z.string().max(48).optional(),
+  group:z.string().max(64).optional(),
   primitive:z.enum(["cube","rounded_box","extrude","sphere","ico_sphere","cylinder","cone","torus","plane","lathe","tube"]),
   position:z.array(z.number()).length(3).optional(),
   rotation:z.array(z.number()).length(3).optional(),
@@ -274,6 +275,20 @@ function makeMcpServer() {
     if(!item||Date.now()-item.createdAt>MODEL_TTL_MS)return {isError:true,content:[{type:"text",text:"Model ID not found or expired. Generate the model again and request its preview."}]};
     return {content:modelContent("MORPHIX detailed preview: "+(item.name||"3D model")+"\nParts: "+item.stats.parts+" | Vertices: "+item.stats.vertices+" | Faces: "+item.stats.faces,item,model_id)};
   });
+  server.tool("get_model_structure","Return the semantic assembly hierarchy and exact component names for an existing model. Use this to choose the correct named component before targeted refinement.",{
+    model_id:z.string().uuid()
+  },async({model_id})=>{
+    const item=generatedModels.get(model_id);
+    if(!item||Date.now()-item.createdAt>MODEL_TTL_MS)return {isError:true,content:[{type:"text",text:"Model ID not found or expired. Generate the model again."}]};
+    const groups=new Map();
+    for(const part of item.parts){
+      const key=part.group||"Ungrouped";
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(part.name||part.primitive);
+    }
+    const text=Array.from(groups.entries()).map(([group,names])=>group+" ("+names.length+")\n  "+names.join("\n  ")).join("\n\n");
+    return {content:[{type:"text",text:"MORPHIX MODEL STRUCTURE\nModel: "+item.name+"\nParts: "+item.stats.parts+" | Vertices: "+item.stats.vertices+" | Faces: "+item.stats.faces+"\n\n"+text+"\n\nUse an exact component name with refine_3d_model. GLB exports preserve these groups as parent nodes."}]};
+  });
   server.tool("validate_3d_model","Run mesh-integrity diagnostics on every component of an existing model. Reports invalid indices, non-finite vertices, degenerate triangles, duplicate faces, open boundaries and non-manifold edges.",{
     model_id:z.string().uuid()
   },async({model_id})=>{
@@ -287,7 +302,7 @@ function makeMcpServer() {
     const invalid=reports.filter(item=>!item.report.valid).map(item=>item.name);
     return {content:[{type:"text",text:"MORPHIX MESH VALIDATION\nModel: "+item.name+"\nParts: "+reports.length+"\n"+JSON.stringify(totals,null,2)+"\nInvalid components: "+(invalid.join(", ")||"none")+"\nBoundary edges may be intentional for open surfaces; inspect part context before treating them as defects."}]};
   });
-  server.tool("list_3d_tools","List the AI-first modelling, sculpting, preview and export tools.",{},async()=>({content:[{type:"text",text:"Tools: get_modeling_catalog, generate_asset, create_model, build_3d_scene, create_sculpted_model, refine_3d_model, analyze_3d_scene, validate_3d_model, get_model_preview, create_3d_primitive, list_model_types, get_ai_modeling_guide and get_integration_status. Geometry includes bevelled rounded boxes, procedural primitives, curved profiles and vertex sculpting. Builds return detailed inline four-angle previews, interactive mobile GLB viewer links, GLB, STL, OBJ and MTL exports. Sculpt brushes include clay, draw, inflate, move, pull, smooth, flatten, crease and pinch."}]}));
+  server.tool("list_3d_tools","List the AI-first modelling, sculpting, preview and export tools.",{},async()=>({content:[{type:"text",text:"Tools: get_modeling_catalog, generate_asset, create_model, build_3d_scene, create_sculpted_model, refine_3d_model, get_model_structure, analyze_3d_scene, validate_3d_model, get_model_preview, create_3d_primitive, list_model_types, get_ai_modeling_guide and get_integration_status. Geometry includes bevelled rounded boxes, procedural primitives, curved profiles and vertex sculpting. Builds return detailed inline four-angle previews, interactive mobile GLB viewer links, GLB, STL, OBJ and MTL exports. Sculpt brushes include clay, draw, inflate, move, pull, smooth, flatten, crease and pinch."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX is an AI-first procedural modeling and vertex-sculpt engine with clay brushes, symmetry, iterative targeted refinement, scene-plan checks, detailed four-angle previews, a touch-friendly GLB viewer and GLB/STL/OBJ/MTL exports. It is not a neural text-to-3D model or a full Blender runtime. The connected AI interprets requests and calls MORPHIX tools; the viewer lets people inspect and rotate the actual GLB on mobile."}]}));
 
   server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
@@ -384,7 +399,7 @@ function makeMcpServer() {
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
     return {content:modelContent("Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nModel ID: "+id+"\nInspect the full-model preview. Use GLB for scene interchange, STL for mesh workflows, or OBJ with its matching MTL.",result,id)};
   });
-  server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use rounded boxes, polygon extrusions, cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
+  server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use rounded boxes, polygon extrusions, cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, semantic group names, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
     parts:z.array(partSchema).min(1).max(MAX_PARTS)
   },async({name,parts})=>{
@@ -495,7 +510,7 @@ function makeMcpServer() {
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.5.0",logo:publicBaseUrl()+"/morphix.svg",tools:["get_modeling_catalog","generate_asset","build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","validate_3d_model","get_model_preview","get_modeling_catalog","list_model_types","get_ai_modeling_guide"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.5.0",logo:publicBaseUrl()+"/morphix.svg",tools:["get_modeling_catalog","generate_asset","build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","get_model_structure","analyze_3d_scene","validate_3d_model","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg|stl|glb)$/i);
   if(!match)return res.status(404).send("Model not found");
