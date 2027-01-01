@@ -1,4 +1,8 @@
-# 3D Modelling MCP
+# MORPHIX — AI 3D Model Engine
+
+![MORPHIX logo](https://threed-modelling-mcp.onrender.com/morphix.svg)
+
+**MORPHIX** is an AI-first procedural 3D modelling MCP server. Its MCP server metadata advertises the display name, description, website and scalable logo icon where supported by the AI client.
 
 A remote Model Context Protocol server for AI-assisted procedural 3D modelling. It turns a structured scene plan into a multi-part Wavefront OBJ model with a matching MTL material file.
 
@@ -7,6 +11,14 @@ A remote Model Context Protocol server for AI-assisted procedural 3D modelling. 
 ### `create_model`
 
 Create a complete preset model in one MCP call. Supported presets include laptop, car, sports_car, chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone, monitor, keyboard, mouse, headphones, desk_lamp, sofa, bed, bookshelf, rocket, airplane and bicycle. Choose `low`, `medium` or `high` detail. The preset builder creates named multi-part geometry, not a generic placeholder cube.
+
+### `get_ai_modeling_guide`
+
+Returns the modelling playbook for AI agents: brief analysis, silhouette and component planning, layered detailing, geometry budgets, validation and iterative refinement. Agents should call this first before generating a custom model.
+
+### AI-oriented material controls
+
+Each custom scene part can include `material` settings: `metallic` (0–1), `roughness` (0.02–1), `opacity` (0.05–1), and `emissive` (hex colour). These are mapped to classic OBJ/MTL specular, shininess, opacity and emission hints. Importer support varies; this is not a full PBR renderer and does not create true reflections or HDRI lighting.
 
 ### `list_model_types`
 
@@ -26,7 +38,7 @@ AI clients can create a complete object in one tool call by describing its parts
 - Adjustable curved-mesh segments and rings; icosphere subdivision levels.
 - Up to 60 parts per scene, with a geometry face safety limit.
 
-The intended AI workflow is: plan the object's silhouette and proportions, decompose it into named components, choose geometry and material colours, then call `build_3d_scene` once. For example, a stylized vehicle can be assembled from a body, cabin, four wheels, windows, lights, bumpers and trim. A character can use separate torso, head, limbs, armour and accessories.
+The intended AI workflow is: call `get_ai_modeling_guide`, plan the object's silhouette and proportions, decompose it into named components, choose geometry and material settings, call `build_3d_scene`, inspect the preview and revise where needed. For example, a stylized vehicle can be assembled from a body, cabin, four wheels, windows, lights, bumpers and trim. A character can use separate torso, head, limbs, armour and accessories.
 
 ## Tools
 
