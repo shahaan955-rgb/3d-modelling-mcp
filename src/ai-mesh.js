@@ -62,11 +62,11 @@ function adjacencyFor(mesh) {
 
 export function computeVertexNormals(mesh) {
   const normals=mesh.vertices.map(()=>[0,0,0]);
+  const center=mesh.vertices.reduce((sum,p)=>add(sum,p),[0,0,0]).map(v=>v/mesh.vertices.length);
   for(const face of mesh.faces){
     if(face.length<3)continue;
     const a=mesh.vertices[face[0]-1],b=mesh.vertices[face[1]-1],c=mesh.vertices[face[2]-1];
     let n=cross(sub(b,a),sub(c,a));
-    const center=mesh.vertices.reduce((sum,p)=>add(sum,p),[0,0,0]).map(v=>v/mesh.vertices.length);
     const centroid=face.reduce((sum,index)=>add(sum,mesh.vertices[index-1]),[0,0,0]).map(v=>v/face.length);
     if(dot(n,sub(centroid,center))<0)n=mul(n,-1);
     for(const index of face)normals[index-1]=add(normals[index-1],n);
