@@ -186,18 +186,211 @@ function bottle(p) {
   cyl(p,"bottle_neck",[0,1.65,0],[.2,.22,.2],C.lightBlue);
   cyl(p,"bottle_cap",[0,1.9,0],[.22,.12,.22],C.blue);
 }
-function house(p) {
-  box(p,"house_walls",[0,1,0],[2.5,2,2],C.orange);
-  cone(p,"roof",[0,2.35,0],[1.85,1.05,1.85],C.red,[0,0,0],{segments:4});
-  box(p,"front_door",[0,.65,1.02],[.55,1.3,.08],C.brown);
-  sphere(p,"door_knob",[.18,.65,1.1],[.06,.06,.06],C.yellow);
-  for(const x of [-.78,.78]) {
-    box(p,"front_window",[x,1.35,1.04],[.5,.5,.06],C.glass);
-    box(p,"window_cross_v",[x,1.35,1.09],[.045,.55,.025],C.white);
-    box(p,"window_cross_h",[x,1.35,1.09],[.55,.045,.025],C.white);
+function house(p, detail="medium", options={}) {
+  const wall = /^#[0-9a-fA-F]{6}$/.test(options.wall_color||"") ? options.wall_color : "#d7c6aa";
+  const roof = /^#[0-9a-fA-F]{6}$/.test(options.roof_color||"") ? options.roof_color : "#873f36";
+  const trim = /^#[0-9a-fA-F]{6}$/.test(options.trim_color||"") ? options.trim_color : "#f0e6d5";
+  const windowGlass = "#7eb8cf";
+  const high = detail==="high", low=detail==="low";
+  const width=2.8, depth=2.5, wallHeight=1.9, front=depth/2;
+  roundedBox(p,"reinforced_foundation",[0,0.08,0],[3.05,0.22,2.76],"#777d82",0.055,4);
+  roundedBox(p,"ground_floor_slab",[0,0.22,0],[2.88,0.12,2.62],"#b5a995",0.035,3);
+  // Exterior shell is split into named walls so an AI can edit each facade independently.
+  roundedBox(p,"front_left_wall",[-0.88,1.18,front-0.06],[1.04,1.9,0.18],wall,0.025,3);
+  roundedBox(p,"front_right_wall",[0.88,1.18,front-0.06],[1.04,1.9,0.18],wall,0.025,3);
+  roundedBox(p,"front_upper_lintel",[0,2.05,front-0.06],[0.72,0.22,0.18],wall,0.02,3);
+  roundedBox(p,"rear_wall",[0,1.18,-front+0.06],[2.8,1.9,0.18],wall,0.025,3);
+  roundedBox(p,"left_side_wall",[-1.31,1.18,0],[0.18,1.9,2.5],wall,0.025,3);
+  roundedBox(p,"right_side_wall",[1.31,1.18,0],[0.18,1.9,2.5],wall,0.025,3);
+  roundedBox(p,"interior_floor",[0,0.34,0],[2.65,0.055,2.35],"#c4b59e",0.015,2);
+  // Front entry, frame, glazing, hardware and steps.
+  roundedBox(p,"entrance_door_frame",[0,1.13,front+0.035],[0.76,1.62,0.12],trim,0.035,4);
+  roundedBox(p,"entrance_door",[0,1.13,front+0.105],[0.62,1.49,0.055],"#75513b",0.025,4);
+  roundedBox(p,"door_upper_inset",[0,1.48,front+0.139],[0.43,0.55,0.012],"#8d684e",0.025,3);
+  roundedBox(p,"door_lower_inset",[0,0.82,front+0.139],[0.43,0.48,0.012],"#684631",0.02,3);
+  sphere(p,"door_knob",[0.22,1.12,front+0.17],[0.045,0.045,0.035],C.yellow);
+  for(let step=0;step<2;step++)
+    roundedBox(p,"entry_step_"+step,[0,0.16-step*0.035,front+0.28+step*0.18],[1.05,0.12,0.34],"#a7a19a",0.035,3);
+  // Two front windows with frames, glazing, mullions and shutters.
+  for(const x of [-0.91,0.91]) {
+    roundedBox(p,"front_window_frame_"+x,[x,1.38,front+0.045],[0.78,0.84,0.10],trim,0.035,4);
+    roundedBox(p,"front_window_glass_"+x,[x,1.38,front+0.103],[0.64,0.70,0.018],windowGlass,0.018,3,{material:{metallic:0.04,roughness:0.12}});
+    roundedBox(p,"front_window_mullion_v_"+x,[x,1.38,front+0.118],[0.035,0.7,0.025],trim,0.008,2);
+    roundedBox(p,"front_window_mullion_h_"+x,[x,1.38,front+0.12],[0.64,0.035,0.025],trim,0.008,2);
+    for(const side of [-1,1])
+      roundedBox(p,"front_window_shutter_"+x+"_"+side,[x+side*0.47,1.38,front+0.015],[0.13,0.82,0.08],"#76533e",0.018,3);
+    roundedBox(p,"front_window_sill_"+x,[x,0.93,front+0.07],[0.9,0.08,0.18],"#b1a99e",0.018,3);
   }
-  box(p,"chimney",[-.75,2.65,-.45],[.3,.85,.3],C.brown);
+  // Side facade glazing and wall accents.
+  for(const side of [-1,1]) {
+    roundedBox(p,"side_window_frame_"+side,[side*1.415,1.37,0.12],[0.10,0.76,0.82],trim,0.03,4);
+    roundedBox(p,"side_window_glass_"+side,[side*1.47,1.37,0.12],[0.018,0.62,0.68],windowGlass,0.018,3);
+    roundedBox(p,"side_window_mullion_"+side,[side*1.485,1.37,0.12],[0.02,0.62,0.035],trim,0.006,2);
+    roundedBox(p,"side_window_sill_"+side,[side*1.45,0.96,0.12],[0.14,0.07,0.92],"#b1a99e",0.015,3);
+  }
+  // Gabled roof panels, fascia, ridge, eaves and rain gutters.
+  for(const side of [-1,1]) {
+    roundedBox(p,"pitched_roof_panel_"+side,[side*0.72,2.25,0],[1.75,0.15,2.82],roof,0.035,4,{rotation:[0,0,side*34]});
+    roundedBox(p,"roof_fascia_"+side,[side*1.38,1.99,0],[0.12,0.22,2.86],trim,0.018,3,{rotation:[0,0,side*34]});
+    roundedBox(p,"roof_gutter_"+side,[side*1.38,1.86,0],[0.11,0.095,2.9],"#666c72",0.025,3);
+  }
+  roundedBox(p,"roof_ridge_cap",[0,2.75,0],[0.19,0.14,2.9],trim,0.045,4);
+  if(!low) {
+    const rows=high?4:2, cols=high?7:4;
+    for(const side of [-1,1]) for(let row=0;row<rows;row++) for(let col=0;col<cols;col++) {
+      roundedBox(p,"roof_tile_"+side+"_"+row+"_"+col,
+        [side*(0.23+col*0.16),2.68-row*0.13,-1.05+col*0.035],
+        [0.28,0.018,0.53],side<0?"#985047":"#7d3b35",0.012,2,
+        {rotation:[0,0,side*34]});
+    }
+  }
+  // Chimney, cap and exterior lighting.
+  roundedBox(p,"brick_chimney",[-0.83,2.78,-0.62],[0.35,0.85,0.38],"#9a6553",0.035,3);
+  roundedBox(p,"chimney_cap",[-0.83,3.23,-0.62],[0.45,0.10,0.48],"#55585d",0.025,3);
+  for(const x of [-0.42,0.42]) {
+    roundedBox(p,"entry_sconce_"+x,[x,1.82,front+0.09],[0.12,0.25,0.08],"#353b43",0.025,3);
+    sphere(p,"entry_light_"+x,[x,1.82,front+0.15],[0.055,0.08,0.035],C.yellow);
+  }
+  // Porch canopy and supports.
+  roundedBox(p,"porch_canopy",[0,2.02,front+0.36],[1.72,0.13,0.72],roof,0.035,3);
+  for(const x of [-0.72,0.72])
+    roundedBox(p,"porch_column_"+x,[x,1.07,front+0.62],[0.11,1.65,0.11],trim,0.025,4);
+} 
+function airCooler(p, detail="medium", options={}) {
+  const bodyColor = /^#[0-9a-fA-F]{6}$/.test(options.body_color||"") ? options.body_color : "#d8e0e5";
+  const accent = /^#[0-9a-fA-F]{6}$/.test(options.accent_color||"") ? options.accent_color : "#2580a8";
+  const high=detail==="high", low=detail==="low";
+  // Main evaporative cooler cabinet, serviceable front panel and removable tank.
+  roundedBox(p,"air_cooler_main_cabinet",[0,1.18,0],[1.75,2.18,1.18],bodyColor,0.11,5,{material:{metallic:0.16,roughness:0.42}});
+  roundedBox(p,"front_air_intake_recess",[0,1.48,0.61],[1.42,1.18,0.055],"#28343b",0.075,4);
+  roundedBox(p,"evaporative_honeycomb_pad",[0,1.48,0.65],[1.30,1.06,0.025],"#9bbaa9",0.045,4);
+  const grid=low?3:high?6:4;
+  for(let row=0;row<grid;row++) for(let col=0;col<grid;col++) {
+    roundedBox(p,"cooling_pad_cell_"+row+"_"+col,
+      [-0.54+col*(1.08/(grid-1)),1.12+row*(0.72/(grid-1)),0.671],
+      [0.12,0.09,0.012],"#5e8f81",0.012,2);
+  }
+  // Guard bars protect the rotor while leaving the cooling pad visible.
+  for(let i=0;i<(high?11:low?5:8);i++) {
+    const x=-0.62+i*(1.24/((high?11:low?5:8)-1));
+    roundedBox(p,"intake_vertical_guard_"+i,[x,1.48,0.69],[0.018,1.04,0.035],"#c5d0d6",0.008,2,{material:{metallic:0.68,roughness:0.3}});
+  }
+  for(let i=0;i<(high?9:low?5:7);i++) {
+    const y=1.0+i*(0.96/((high?9:low?5:7)-1));
+    roundedBox(p,"intake_horizontal_guard_"+i,[0,y,0.70],[1.28,0.018,0.035],"#c5d0d6",0.008,2,{material:{metallic:0.68,roughness:0.3}});
+  }
+  // Fan hub and five curved-looking radial blades behind the protective grille.
+  cyl(p,"fan_rotor_hub",[0,1.48,0.52],[0.13,0.10,0.13],"#3c4a55",[90,0,0],{segments:32,material:{metallic:0.55,roughness:0.28}});
+  for(let blade=0;blade<5;blade++) {
+    const angle=blade*72;
+    const radians=angle*Math.PI/180;
+    roundedBox(p,"fan_blade_"+blade,[Math.sin(radians)*0.28,1.48+Math.cos(radians)*0.28,0.54],
+      [0.17,0.43,0.035],"#d7e1e5",0.075,4,{rotation:[0,0,angle+16]});
+  }
+  roundedBox(p,"fan_guard_outer_ring",[0,1.48,0.70],[1.26,1.02,0.028],"#b8c5cc",0.085,4);
+  // Lower water reservoir, fill gauge and removable drain access.
+  roundedBox(p,"lower_water_reservoir",[0,0.39,0.03],[1.73,0.62,1.12],"#d5dce1",0.08,5);
+  roundedBox(p,"reservoir_front_panel",[0,0.39,0.61],[1.25,0.39,0.035],"#b6c5ce",0.045,4);
+  roundedBox(p,"water_level_window",[0.59,0.40,0.635],[0.13,0.30,0.018],"#6ab6d1",0.025,4,{material:{metallic:0.02,roughness:0.12}});
+  roundedBox(p,"reservoir_drain_cap",[-0.58,0.34,0.64],[0.14,0.12,0.035],"#4e5963",0.025,3);
+  // Top control deck with display, rotary selector and physical buttons.
+  roundedBox(p,"top_control_console",[0,2.36,0.12],[1.45,0.20,0.72],"#4b5964",0.065,4);
+  roundedBox(p,"digital_control_display",[-0.32,2.47,0.27],[0.42,0.012,0.22],"#142c3d",0.025,3);
+  for(let i=0;i<3;i++) {
+    cyl(p,"mode_button_"+i,[0.12+i*0.22,2.48,0.27],[0.055,0.025,0.055],accent,[0,0,0],{segments:20});
+  }
+  cyl(p,"fan_speed_dial",[-0.62,2.48,0.20],[0.09,0.035,0.09],"#c5d2d8",[0,0,0],{segments:24});
+  // Adjustable outlet louvers across the upper edge.
+  for(let i=0;i<(high?9:low?4:6);i++) {
+    roundedBox(p,"air_direction_louver_"+i,[-0.57+i*(1.14/((high?9:low?4:6)-1)),2.05,0.635],
+      [0.11,0.24,0.06],accent,0.025,3,{rotation:[0,0,-8]});
+  }
+  // Rear service grille, carry handles and rolling casters.
+  for(let i=0;i<(high?12:7);i++)
+    roundedBox(p,"rear_motor_vent_"+i,[-0.62+i*(1.24/((high?12:7)-1)),1.28,-0.60],
+      [0.055,0.42,0.018],"#52616b",0.012,2);
+  roundedBox(p,"rear_service_cover",[0,0.92,-0.61],[0.92,0.48,0.045],"#aebbc3",0.045,4);
+  for(const x of [-0.64,0.64]) {
+    roundedBox(p,"side_carry_handle_"+x,[x,1.93,0],[0.10,0.36,0.24],"#687781",0.04,4);
+    for(const z of [-0.38,0.38]) {
+      cyl(p,"swivel_caster_"+x+"_"+z,[x,0.10,z],[0.12,0.10,0.12],"#3d4851",[90,0,0],{segments:20});
+    }
+  }
 }
+
+function waterCooler(p, detail="medium") {
+  const high=detail==="high";
+  roundedBox(p,"water_dispenser_cabinet",[0,0.92,0],[1.05,1.72,0.95],"#e6ebee",0.095,5);
+  roundedBox(p,"upper_front_panel",[0,1.35,0.49],[0.89,0.72,0.045],"#d0d9df",0.055,4);
+  roundedBox(p,"dispense_niche",[0,1.02,0.53],[0.63,0.55,0.05],"#26333e",0.045,4);
+  for(const x of [-0.20,0.20]) {
+    roundedBox(p,"tap_mount_"+x,[x,1.28,0.57],[0.16,0.20,0.08],"#8c969e",0.025,3);
+    cyl(p,"water_tap_"+x,[x,1.13,0.62],[0.065,0.13,0.065],x<0?"#d34e45":"#397fc2",[90,0,0],{segments:24});
+    roundedBox(p,"tap_lever_"+x,[x,1.46,0.59],[0.06,0.20,0.055],x<0?"#d34e45":"#397fc2",0.02,3);
+  }
+  roundedBox(p,"drip_tray_frame",[0,0.70,0.61],[0.70,0.12,0.30],"#7b8790",0.035,4);
+  for(let i=0;i<(high?9:5);i++)
+    roundedBox(p,"drip_tray_slot_"+i,[-0.28+i*0.07,0.77,0.62],[0.018,0.012,0.20],"#323d45",0.006,2);
+  roundedBox(p,"lower_storage_door",[0,0.37,0.49],[0.76,0.46,0.035],"#f3f5f6",0.04,4);
+  roundedBox(p,"storage_handle",[0.27,0.39,0.53],[0.12,0.035,0.035],"#87929b",0.012,3);
+  roundedBox(p,"rear_compressor_panel",[0,0.95,-0.49],[0.72,0.88,0.04],"#aeb9c1",0.04,3);
+  for(let i=0;i<(high?9:5);i++)
+    roundedBox(p,"compressor_vent_"+i,[-0.27+i*0.0675,0.95,-0.52],[0.028,0.46,0.012],"#56636d",0.008,2);
+  // Removable refill bottle and neck assembly.
+  cyl(p,"water_bottle",[0,2.05,0],[0.42,0.65,0.42],"#8fc8db",[0,0,0],{segments:48,material:{metallic:0.02,roughness:0.14,opacity:0.72}});
+  cyl(p,"bottle_neck",[0,2.76,0],[0.19,0.13,0.19],"#8fc8db",[0,0,0],{segments:36});
+  cyl(p,"bottle_seal",[0,2.87,0],[0.21,0.055,0.21],"#d7e2e7",[0,0,0],{segments:36});
+  roundedBox(p,"bottle_guard",[0,1.66,0],[0.94,0.16,0.90],"#bfcbd2",0.055,4);
+  for(const x of [-0.39,0.39]) roundedBox(p,"cabinet_side_trim_"+x,[x,0.92,0],[0.035,1.55,0.82],"#c4ced5",0.012,2);
+}
+
+function refrigerator(p, detail="medium") {
+  const high=detail==="high";
+  const body="#cbd4dc";
+  roundedBox(p,"refrigerator_outer_shell",[0,1.38,0],[1.55,2.72,1.12],body,0.085,5,{material:{metallic:0.72,roughness:0.3}});
+  roundedBox(p,"upper_fresh_food_door",[0,1.92,0.58],[1.44,1.63,0.055],"#dce3e8",0.05,5,{material:{metallic:0.62,roughness:0.25}});
+  roundedBox(p,"lower_freezer_door",[0,0.79,0.58],[1.44,0.55,0.055],"#bcc7d0",0.045,4,{material:{metallic:0.64,roughness:0.28}});
+  for(const x of [-0.59,0.59]) {
+    roundedBox(p,"door_vertical_handle_"+x,[x,1.90,0.64],[0.055,1.15,0.075],"#77838e",0.025,4,{material:{metallic:0.88,roughness:0.2}});
+  }
+  roundedBox(p,"dispenser_recess",[0.42,1.65,0.64],[0.32,0.65,0.04],"#293945",0.04,4);
+  roundedBox(p,"dispenser_cup_rest",[0.42,1.39,0.70],[0.24,0.06,0.16],"#9ba8b1",0.02,3);
+  roundedBox(p,"touch_control_panel",[0.42,2.15,0.64],[0.28,0.12,0.02],"#152a3a",0.018,3);
+  for(let i=0;i<4;i++) sphere(p,"control_indicator_"+i,[0.32+i*0.065,2.15,0.66],[0.012,0.012,0.008],C.lightBlue);
+  roundedBox(p,"freezer_brand_badge",[0,0.80,0.62],[0.24,0.05,0.015],"#7e8c96",0.012,3);
+  // Inner compartment is included as real geometry for scenes where the doors are opened later.
+  for(const z of [-0.22,0.05,0.30])
+    roundedBox(p,"interior_shelf_"+z,[0,1.94,z],[1.22,0.025,0.70],"#b8c7d0",0.012,3,{material:{metallic:0.34,roughness:0.32}});
+  for(const z of [-0.2,0.2])
+    roundedBox(p,"door_bin_"+z,[0,1.42,z],[1.10,0.14,0.16],"#9eacb6",0.025,3);
+  roundedBox(p,"bottom_kick_plate",[0,0.05,0],[1.30,0.08,0.92],"#68737c",0.025,3);
+  for(const x of [-0.57,0.57]) roundedBox(p,"refrigerator_foot_"+x,[x,0.015,0.32],[0.20,0.06,0.18],"#3c454d",0.02,3);
+  if(high) for(let i=0;i<8;i++)
+    roundedBox(p,"rear_condenser_coil_"+i,[-0.55+i*0.157,1.1,-0.58],[0.025,1.1,0.025],"#626e78",0.008,2);
+}
+
+function washingMachine(p, detail="medium") {
+  const high=detail==="high";
+  roundedBox(p,"washer_outer_cabinet",[0,1.05,0],[1.55,2.05,1.12],"#d9e0e5",0.085,5,{material:{metallic:0.2,roughness:0.4}});
+  roundedBox(p,"washer_control_deck",[0,1.93,0.58],[1.40,0.28,0.05],"#bac5ce",0.035,4);
+  roundedBox(p,"washer_display",[0.36,1.96,0.62],[0.30,0.10,0.018],"#1b3346",0.015,3);
+  cyl(p,"washer_program_dial",[-0.42,1.98,0.63],[0.13,0.045,0.13],"#687681",[0,0,0],{segments:32});
+  for(let i=0;i<3;i++)
+    roundedBox(p,"washer_function_button_"+i,[0.02+i*0.12,1.97,0.63],[0.07,0.06,0.018],"#596771",0.012,3);
+  // Front-loading porthole with concentric glass and rubber gasket.
+  torus(p,"washer_door_outer_ring",[0,1.05,0.60],[0.58,0.58,0.11],"#7b8790",[90,0,0],{segments:48,rings:16,material:{metallic:0.72,roughness:0.24}});
+  torus(p,"washer_door_gasket",[0,1.05,0.68],[0.47,0.47,0.055],"#202932",[90,0,0],{segments:48,rings:16});
+  cyl(p,"washer_door_glass",[0,1.05,0.66],[0.42,0.018,0.42],"#5d98b6",[90,0,0],{segments:48,material:{metallic:0.05,roughness:0.12,opacity:0.62}});
+  cyl(p,"washer_inner_drum",[0,1.05,0.675],[0.30,0.012,0.30],"#aab7c0",[90,0,0],{segments:40,material:{metallic:0.76,roughness:0.28}});
+  roundedBox(p,"detergent_drawer",[ -0.47,1.68,0.615],[0.46,0.13,0.045],"#adb9c2",0.025,3);
+  roundedBox(p,"washer_door_handle",[0.46,1.18,0.69],[0.12,0.08,0.04],"#4a5660",0.02,3);
+  roundedBox(p,"washer_lower_service_hatch",[0.52,0.30,0.60],[0.26,0.21,0.04],"#b1bdc5",0.025,3);
+  for(const x of [-0.55,0.55])
+    roundedBox(p,"washer_adjustable_foot_"+x,[x,0.035,0.35],[0.22,0.07,0.20],"#414a51",0.02,3);
+  if(high) for(let i=0;i<8;i++)
+    roundedBox(p,"washer_rear_vent_"+i,[-0.50+i*0.143,1.55,-0.58],[0.05,0.22,0.015],"#7b8790",0.01,2);
+}
+
 function tree(p) {
   cyl(p,"trunk",[0,.9,0],[.22,1.8,.22],C.brown);
   for(const [y,r] of [[1.8,1],[2.5,.8],[3.05,.55]]) sphere(p,"leaf_cluster",[0,y,0],[r,r,r],C.green);
@@ -338,7 +531,8 @@ function bicycle(p) {
 }
 const generators = {
   laptop, car:(p,d)=>car(p,d,false), sports_car:(p,d)=>car(p,d,true),
-  chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone,
+  chair, table, mug, bottle, house, air_cooler:airCooler, water_cooler:waterCooler,
+  refrigerator, washing_machine:washingMachine, tree, flower, robot, monster, smartphone,
   monitor, keyboard, mouse, headphones, desk_lamp:lamp, sofa, bed, bookshelf,
   rocket, airplane, bicycle
 };
