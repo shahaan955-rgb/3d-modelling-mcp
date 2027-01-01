@@ -1,15 +1,15 @@
 {
   "name": "morphix",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
-  "description": "MORPHIX AI 3D Model Engine: AI-first procedural multi-part modelling with OBJ/MTL export and geometry previews.",
+  "description": "MORPHIX AI 3D Model Engine: AI-first product modelling, bevelled procedural geometry, vertex sculpting and mesh validation.",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --check src/index.js && node --check src/ai-mesh.js && node --check src/mesh-exports.js && node --check src/preview.js && node --test"
+    "test": "node --check src/index.js && node --check src/ai-mesh.js && node --check src/geometry.js && node --check src/mesh-exports.js && node --check src/preview.js && node --test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
