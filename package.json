@@ -1,9 +1,9 @@
 {
   "name": "morphix",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
-  "description": "MORPHIX AI 3D Model Engine: AI-first product modelling, bevelled procedural geometry, vertex sculpting and mesh validation.",
+  "description": "MORPHIX AI 3D Model Engine: agent-first procedural modelling for electronics, architecture, appliances and custom geometry.",
   "engines": {
     "node": ">=20"
   },
