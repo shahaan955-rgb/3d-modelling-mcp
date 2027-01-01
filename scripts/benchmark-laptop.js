@@ -55,7 +55,8 @@ function transformPoint(point, part) {
   return [x + position[0], y + position[1], z + position[2]];
 }
 
-const startMemory = process.memoryUsage().heapUsed;
+if (global.gc) global.gc();
+const startMemory = process.memoryUsage();
 const totalStart = performance.now();
 
 const presetStart = performance.now();
@@ -84,6 +85,8 @@ const preview = renderDetailedPreview(parts, "MORPHIX 1.4 Laptop Benchmark", par
 const previewMs = performance.now() - previewStart;
 
 const finished = performance.now();
+if (global.gc) global.gc();
+const endMemory = process.memoryUsage();
 const vertices = reports.reduce((sum, report) => sum + report.vertices, 0);
 const faces = reports.reduce((sum, report) => sum + report.faces, 0);
 const triangles = reports.reduce((sum, report) => sum + report.triangles, 0);
@@ -107,7 +110,9 @@ const summary = {
     glbAndStlExport: Number(exportMs.toFixed(2)),
     fourAnglePreview: Number(previewMs.toFixed(2))
   },
-  heapDeltaBytes: process.memoryUsage().heapUsed - startMemory,
+  heapDeltaBytes: endMemory.heapUsed - startMemory.heapUsed,
+  rssDeltaBytes: endMemory.rss - startMemory.rss,
+  externalDeltaBytes: endMemory.external - startMemory.external,
   within60SecondTarget: finished - totalStart <= 60000
 };
 console.log(JSON.stringify(summary, null, 2));
