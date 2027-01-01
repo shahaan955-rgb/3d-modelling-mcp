@@ -114,13 +114,19 @@ export function validateMesh(mesh, epsilon = 1e-10) {
   let duplicateFaces = 0;
   const seenFaces = new Set();
   const edgeUses = new Map();
-  const finitePoints = [];
+  let finiteCount = 0;
+  const boundsMin = [Infinity, Infinity, Infinity];
+  const boundsMax = [-Infinity, -Infinity, -Infinity];
 
   for (const point of vertices) {
     if (!Array.isArray(point) || point.length !== 3 || !point.every(Number.isFinite)) {
       nonFiniteVertices++;
     } else {
-      finitePoints.push(point);
+      finiteCount++;
+      for (let axis = 0; axis < 3; axis++) {
+        boundsMin[axis] = Math.min(boundsMin[axis], point[axis]);
+        boundsMax[axis] = Math.max(boundsMax[axis], point[axis]);
+      }
     }
   }
 
@@ -167,10 +173,7 @@ export function validateMesh(mesh, epsilon = 1e-10) {
     }
   }
 
-  const bounds = finitePoints.length ? [0, 1, 2].map(axis => ({
-    min: Math.min(...finitePoints.map(point => point[axis])),
-    max: Math.max(...finitePoints.map(point => point[axis]))
-  })) : [];
+  const bounds = finiteCount ? [0, 1, 2].map(axis => ({min: boundsMin[axis], max: boundsMax[axis]})) : [];
 
   let boundaryEdges = 0;
   let nonManifoldEdges = 0;
