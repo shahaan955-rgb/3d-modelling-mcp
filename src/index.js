@@ -314,6 +314,10 @@ function makeMcpServer() {
     size:z.number().positive().max(1000).optional(),
     radius:z.number().positive().max(500).optional(),
     height:z.number().positive().max(1000).optional(),
+    width:z.number().positive().max(1000).optional(),
+    depth:z.number().positive().max(1000).optional(),
+    bevel_radius:z.number().min(0).max(500).optional(),
+    bevel_segments:z.number().int().min(1).max(8).optional(),
     segments:z.number().int().min(8).max(96).default(32),
     rings:z.number().int().min(4).max(64).default(20),
     color:z.string().optional(),
@@ -361,13 +365,16 @@ function makeMcpServer() {
     }catch(error){return {isError:true,content:[{type:"text",text:"Sculpt generation failed: "+error.message}]};}
   });
   server.tool("analyze_3d_scene","Review an AI-generated component plan before building. Reports duplicate names, estimated mesh cost and basic resolution warnings.",{
-    parts:z.array(partSchema).min(1).max(60)
+    parts:z.array(partSchema).min(1).max(MAX_PARTS)
   },async({parts})=>{
     try{
       const names=new Set(),duplicates=[],warnings=[];let vertices=0,faces=0,curvedLow=0;
       for(const p of parts){
         const name=p.name||p.primitive;if(names.has(name))duplicates.push(name);names.add(name);
         const m=makePartMesh(p);vertices+=m.vertices.length;faces+=m.faces.length;
+        const quality=validateMesh(m);
+        if(!quality.valid)warnings.push((p.name||p.primitive)+" contains invalid mesh data.");
+        if(quality.degenerateTriangles)warnings.push((p.name||p.primitive)+" contains "+quality.degenerateTriangles+" degenerate triangles.");
         if(["sphere","ico_sphere","cylinder","cone","torus","lathe","tube"].includes(p.primitive)&&(p.segments??32)<24)curvedLow++;
       }
       if(duplicates.length)warnings.push("Duplicate part names: "+Array.from(new Set(duplicates)).join(", ")+". Give parts unique names for reliable refinement.");
