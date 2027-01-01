@@ -349,6 +349,21 @@ export function createPresetParts(type, detail="medium", options={}) {
   if(!fn) throw new Error("Unknown model type '"+type+"'. Use list_model_types to see supported models.");
   const parts=[];
   fn(parts,detail,options);
+
+  // Every preset component must have a stable unique name so targeted AI
+  // refinement never accidentally edits only the first of several same-named parts.
+  const usedNames=new Set();
+  for(const item of parts){
+    const base=String(item.name||item.primitive||"part").replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,48)||"part";
+    let name=base,counter=2;
+    while(usedNames.has(name)){
+      const suffix="_"+counter++;
+      name=base.slice(0,48-suffix.length)+suffix;
+    }
+    item.name=name;
+    usedNames.add(name);
+  }
+
   if(parts.length>180) throw new Error("Preset generated too many components; reduce detail level.");
   return parts;
 }
