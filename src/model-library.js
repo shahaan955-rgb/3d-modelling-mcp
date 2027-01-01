@@ -196,12 +196,23 @@ function house(p, detail="medium", options={}) {
   roundedBox(p,"reinforced_foundation",[0,0.08,0],[3.05,0.22,2.76],"#777d82",0.055,4);
   roundedBox(p,"ground_floor_slab",[0,0.22,0],[2.88,0.12,2.62],"#b5a995",0.035,3);
   // Exterior shell is split into named walls so an AI can edit each facade independently.
-  roundedBox(p,"front_left_wall",[-0.88,1.18,front-0.06],[1.04,1.9,0.18],wall,0.025,3);
-  roundedBox(p,"front_right_wall",[0.88,1.18,front-0.06],[1.04,1.9,0.18],wall,0.025,3);
-  roundedBox(p,"front_upper_lintel",[0,2.05,front-0.06],[0.72,0.22,0.18],wall,0.02,3);
+  // Front wall segments deliberately leave actual openings for the door and two windows.
+  for(const side of [-1,1]) {
+    const x=side*0.88;
+    roundedBox(p,"front_outer_pier_"+side,[side*1.33,1.18,front-0.06],[0.14,1.9,0.18],wall,0.02,3);
+    roundedBox(p,"front_inner_pier_"+side,[side*0.46,1.18,front-0.06],[0.14,1.9,0.18],wall,0.02,3);
+    roundedBox(p,"front_window_sill_wall_"+side,[x,0.63,front-0.06],[0.72,0.82,0.18],wall,0.02,3);
+    roundedBox(p,"front_window_header_"+side,[x,2.02,front-0.06],[0.72,0.24,0.18],wall,0.02,3);
+  }
+  roundedBox(p,"door_header",[0,2.03,front-0.06],[0.78,0.22,0.18],wall,0.02,3);
   roundedBox(p,"rear_wall",[0,1.18,-front+0.06],[2.8,1.9,0.18],wall,0.025,3);
-  roundedBox(p,"left_side_wall",[-1.31,1.18,0],[0.18,1.9,2.5],wall,0.025,3);
-  roundedBox(p,"right_side_wall",[1.31,1.18,0],[0.18,1.9,2.5],wall,0.025,3);
+  // Side walls are split around actual window apertures.
+  for(const side of [-1,1]) {
+    roundedBox(p,"side_front_pier_"+side,[side*1.31,1.18,0.98],[0.18,1.9,0.54],wall,0.02,3);
+    roundedBox(p,"side_rear_pier_"+side,[side*1.31,1.18,-0.98],[0.18,1.9,0.54],wall,0.02,3);
+    roundedBox(p,"side_window_sill_wall_"+side,[side*1.31,0.61,0],[0.18,0.84,1.42],wall,0.02,3);
+    roundedBox(p,"side_window_header_"+side,[side*1.31,2.02,0],[0.18,0.22,1.42],wall,0.02,3);
+  }
   roundedBox(p,"interior_floor",[0,0.34,0],[2.65,0.055,2.35],"#c4b59e",0.015,2);
   // Front entry, frame, glazing, hardware and steps.
   roundedBox(p,"entrance_door_frame",[0,1.13,front+0.035],[0.76,1.62,0.12],trim,0.035,4);
