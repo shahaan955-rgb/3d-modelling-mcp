@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createPresetParts, MODEL_TYPES } from "./model-library.js";
 import { createSculptMesh, sculptMesh, meshQuality } from "./ai-mesh.js";
 import { buildStlText, buildGlbBuffer } from "./mesh-exports.js";
+import { renderDetailedPreview } from "./preview.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -195,7 +196,7 @@ function buildScene(name, parts) {
     offset+=m.vertices.length;
     mtl.push("newmtl "+matName,"Ka 0.04 0.04 0.04","Kd "+rgb.map(n=>n.toFixed(4)).join(" "),"Ks "+[0.12+metallic*0.78,0.12+metallic*0.78,0.12+metallic*0.78].map(n=>n.toFixed(4)).join(" "),"Ns "+Math.round(8+(1-roughness)*992),"d "+opacity,"Ke "+emissive.map(n=>n.toFixed(4)).join(" "),"illum "+(metallic>0.5?3:2),"");
   });
-  return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",stlText:buildStlText(parts,p=>p.mesh||makePartMesh(p),transformPoint),glbBuffer:buildGlbBuffer(parts,p=>p.mesh||makePartMesh(p),transformPoint),previewSvg:renderPreviewSvg(parts,name),parts:structuredClone(parts),stats:{parts:parts.length,vertices:offset,faces:faceCount}};
+  return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",stlText:buildStlText(parts,p=>p.mesh||makePartMesh(p),transformPoint),glbBuffer:buildGlbBuffer(parts,p=>p.mesh||makePartMesh(p),transformPoint),previewSvg:renderDetailedPreview(parts,name,p=>p.mesh||makePartMesh(p),transformPoint),name,parts:structuredClone(parts),stats:{parts:parts.length,vertices:offset,faces:faceCount}};
 }
 const partSchema=z.object({
   name:z.string().max(48).optional(),
@@ -217,17 +218,31 @@ const partSchema=z.object({
   path:z.array(z.array(z.number()).length(3)).min(2).max(40).optional(),
   tube_radius:z.number().positive().max(100).optional()
 });
+function modelContent(text,result,id) {
+  const base=publicBaseUrl()+"/models/"+id;
+  return [
+    {type:"text",text:text+"\n\nHigh-detail four-angle preview: "+base+".svg\nInteractive mobile 3D viewer: "+publicBaseUrl()+"/viewer/"+id+"\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl"},
+    {type:"image",data:Buffer.from(result.previewSvg).toString("base64"),mimeType:"image/svg+xml"}
+  ];
+}
 function makeMcpServer() {
   const base=publicBaseUrl();
   const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.3.0",description:"AI-first procedural 3D modelling and sculpting engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
-  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, list_model_types, get_ai_modeling_guide, get_integration_status. MORPHIX exposes its name and logo through MCP server metadata when the client supports server icons. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
+  server.tool("get_model_preview","Return a detailed four-angle image preview and touch-friendly interactive 3D viewer for any generated MORPHIX model. Call this after creating or refining an asset so the AI can inspect the whole model, not a primitive thumbnail.",{
+    model_id:z.string().uuid()
+  },async({model_id})=>{
+    const item=generatedModels.get(model_id);
+    if(!item||Date.now()-item.createdAt>MODEL_TTL_MS)return {isError:true,content:[{type:"text",text:"Model ID not found or expired. Generate the model again and request its preview."}]};
+    return {content:modelContent("MORPHIX detailed preview: "+(item.name||"3D model")+"\nParts: "+item.stats.parts+" | Vertices: "+item.stats.vertices+" | Faces: "+item.stats.faces,item,model_id)};
+  });
+  server.tool("list_3d_tools","List the available procedural 3D modelling and export tools.",{},async()=>({content:[{type:"text",text:"Tools: build_3d_scene, create_3d_primitive, create_model, create_sculpted_model, refine_3d_model, analyze_3d_scene, get_model_preview, list_model_types, get_ai_modeling_guide, get_integration_status. MORPHIX exposes its name and logo through MCP server metadata when the client supports server icons. Models export as OBJ+MTL and include a geometry-derived SVG preview."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX (AI 3D Model Engine) creates procedural multi-part 3D meshes and exports Wavefront OBJ plus MTL materials with a geometry-derived SVG preview. It is not a Blender runtime or neural text-to-3D system. AI clients should call get_ai_modeling_guide first, then use create_model for presets or build_3d_scene for custom part plans."}]}));
 
   server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
     content:[{type:"text",text:[
       "MORPHIX AI-FIRST MODELLING PLAYBOOK",
-      "FAST WORKFLOW: understand the brief → choose a preset or create a named component plan → optionally analyze the plan → build once → inspect the SVG preview → refine only what needs improvement.",
-      "1. Plan proportions, silhouette, axes, main forms, secondary structures and purposeful details. Do not use random extra parts to imitate detail.",
+      "MANDATORY COMPLETE-ASSET RULE: if the user asks for a laptop, car, chair or other whole object, never substitute a single primitive. Use create_model for a matching preset or build_3d_scene with all essential named components. Prefer high detail for hero assets and inspect the actual full-model preview before replying. Never claim a finished model until the whole requested object exists.\n      "FAST WORKFLOW: understand the brief → choose a full preset or create a named component plan → optionally analyze the plan → build the complete object once → inspect the returned four-angle preview → open the interactive viewer or call get_model_preview → refine what needs improvement.",
+      "1. Plan proportions, silhouette, axes, main forms, secondary structures and purposeful details. Do not use random extra parts to imitate detail. For product-like assets, explicitly create the chassis/body, structural forms, functional components, controls, fasteners, openings and accents as appropriate.",
       "2. For a familiar object use create_model. For custom hard-surface objects use build_3d_scene with named parts. Available forms include cubes, spheres, cylinders, cones, toruses, planes, rotational lathe profiles and curved tube paths.",
       "3. For organic surfaces use create_sculpted_model with base sphere, head, torso, blob, stone or cube. Send many brush strokes in one call to reduce round trips. Brushes: clay, draw, inflate, move, pull, smooth, flatten, crease and pinch.",
       "4. Sculpt stroke fields: brush, center [x,y,z], radius, strength and optional direction [x,y,z]. Use local coordinates around the base mesh. Enable x/y/z symmetry for mirrored forms. Build volume with clay/draw, inflate silhouettes, smooth rough transitions, flatten planes, crease grooves and pinch narrow features.",
@@ -251,7 +266,7 @@ function makeMcpServer() {
       const modelName=name||model_type;
       const result=buildScene(modelName,parts);
       const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Created "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\n\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nActual geometry preview: "+base+".svg\n\nUse refine_3d_model with this model ID to edit individual components."}]};
+      return {content:modelContent("Created complete preset "+modelName+" ("+detail+" detail).\nComponents: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\nInspect the full model preview before delivery. Use refine_3d_model to edit individual components.",result,id)};
     } catch(error) {
       return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
     }
@@ -271,7 +286,7 @@ function makeMcpServer() {
   },async(args)=>{
     const result=buildScene(args.name||args.primitive,[{...args,position:[0,0,0]}]);
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-    return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nModel ID: "+id+"\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nPreview: "+base+".svg\nUse GLB for scene interchange, STL for mesh/printing workflows, or OBJ with its matching MTL."}]};
+    return {content:modelContent("Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nModel ID: "+id+"\nInspect the full-model preview. Use GLB for scene interchange, STL for mesh workflows, or OBJ with its matching MTL.",result,id)};
   });
   server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
@@ -279,7 +294,7 @@ function makeMcpServer() {
   },async({name,parts})=>{
     try{
       const result=buildScene(name,parts),id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\n\nGLB: "+base+".glb\nSTL: "+base+".stl\nOBJ: "+base+".obj\nMTL: "+base+".mtl\nPreview: "+base+".svg\n\nUse GLB for interchange, STL for triangle-mesh/printing workflows, or OBJ with its matching MTL. MTL values are basic classic-material hints, not a full PBR render. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
+      return {content:modelContent("Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\nModel ID: "+id+"\nInspect the four-angle preview and interactive 3D viewer.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; "),result,id)};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]}};
   });
 
@@ -305,7 +320,7 @@ function makeMcpServer() {
       const part={name:"sculpted_surface",primitive:"ico_sphere",subdivisions:args.detail==="low"?2:args.detail==="high"?4:3,position:[0,0,0],scale:[1,1,1],color:args.color,material:args.material,mesh:sculpted};
       const result=buildScene(args.name,[part]),id=storeModel(result),url=publicBaseUrl()+"/models/"+id;
       const quality=meshQuality(sculpted);
-      return {content:[{type:"text",text:"Created sculpted model: "+args.name+"\nBase: "+args.base+" | Detail: "+args.detail+" | Symmetry: "+args.symmetry+"\nBrush strokes: "+args.strokes.length+"\nVertices: "+quality.vertices+" | Faces: "+quality.faces+"\n\nModel ID for refinements: "+id+"\nGLB: "+url+".glb\nSTL: "+url+".stl\nOBJ: "+url+".obj\nMTL: "+url+".mtl\nGeometry preview: "+url+".svg\n\nThis is a deformed triangle mesh. Review the preview before adding more strokes; refine_3d_model can continue from this model ID."}]};
+      return {content:modelContent("Created sculpted model: "+args.name+"\nBase: "+args.base+" | Detail: "+args.detail+" | Symmetry: "+args.symmetry+"\nBrush strokes: "+args.strokes.length+"\nVertices: "+quality.vertices+" | Faces: "+quality.faces+"\nModel ID for refinements: "+id+"\nThis is a deformed triangle mesh. Review the full preview before adding more strokes.",result,id)};
     }catch(error){return {isError:true,content:[{type:"text",text:"Sculpt generation failed: "+error.message}]};}
   });
   server.tool("analyze_3d_scene","Review an AI-generated component plan before building. Reports duplicate names, estimated mesh cost and basic resolution warnings.",{
@@ -376,7 +391,7 @@ function makeMcpServer() {
       }
       if(!parts.length)throw new Error("A model must retain at least one part.");
       const result=buildScene((original.name||"MORPHIX_Model")+"_refined",parts),id=storeModel(result),url=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Refined model created. Operations: "+operations.length+"\nParts: "+result.stats.parts+" | Vertices: "+result.stats.vertices+" | Faces: "+result.stats.faces+"\nNew model ID: "+id+"\n\nGLB: "+url+".glb\nSTL: "+url+".stl\nOBJ: "+url+".obj\nMTL: "+url+".mtl\nPreview: "+url+".svg\n\nThe previous version is unchanged. Use this new model_id for the next refinement."}]};
+      return {content:modelContent("Refined model created. Operations: "+operations.length+"\nParts: "+result.stats.parts+" | Vertices: "+result.stats.vertices+" | Faces: "+result.stats.faces+"\nNew model ID: "+id+"\nThe previous version is unchanged. Use this new model_id for the next refinement.",result,id)};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model refinement failed: "+error.message}]};}
   });
   return server;
