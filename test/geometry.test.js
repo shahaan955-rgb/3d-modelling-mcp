@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { roundedBoxMesh, uvSphereMesh, validateMesh } from "../src/geometry.js";
+import { roundedBoxMesh, uvSphereMesh, extrudePolygonMesh, validateMesh } from "../src/geometry.js";
 import { buildGlbBuffer, buildStlText } from "../src/mesh-exports.js";
 import { createPresetParts } from "../src/model-library.js";
 
@@ -80,4 +80,34 @@ test("UV sphere has shared pole vertices, closed edges and no degenerate triangl
   assert.equal(report.degenerateTriangles,0);
   assert.equal(report.triangles,960);
   assert.equal(report.vertices,482);
+});
+
+test("polygon extrusion creates closed solids from convex and concave outlines",()=>{
+  const square=extrudePolygonMesh([[-1,-1],[1,-1],[1,1],[-1,1]],0.5);
+  const squareReport=validateMesh(square);
+  assert.equal(square.vertices.length,8);
+  assert.equal(squareReport.valid,true);
+  assert.equal(squareReport.boundaryEdges,0);
+  assert.equal(squareReport.nonManifoldEdges,0);
+  assert.equal(squareReport.degenerateTriangles,0);
+  assert.equal(squareReport.triangles,12);
+
+  const concave=extrudePolygonMesh([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]],0.8);
+  const concaveReport=validateMesh(concave);
+  assert.equal(concave.vertices.length,12);
+  assert.equal(concaveReport.valid,true);
+  assert.equal(concaveReport.boundaryEdges,0);
+  assert.equal(concaveReport.nonManifoldEdges,0);
+  assert.equal(concaveReport.degenerateTriangles,0);
+  assert.equal(concaveReport.triangles,20);
+});
+
+test("polygon extrusion handles reversed outlines and rejects malformed shapes",()=>{
+  const clockwise=extrudePolygonMesh([[0,2],[1,2],[1,1],[2,1],[2,0],[0,0]],1);
+  const report=validateMesh(clockwise);
+  assert.equal(report.valid,true);
+  assert.equal(report.boundaryEdges,0);
+  assert.equal(report.nonManifoldEdges,0);
+  assert.throws(()=>extrudePolygonMesh([[0,0],[1,1],[0,1],[1,0]],1),/simple|triangulate/i);
+  assert.throws(()=>extrudePolygonMesh([[0,0],[1,0],[1,1]],0),/positive/);
 });
