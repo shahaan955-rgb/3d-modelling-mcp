@@ -127,8 +127,8 @@ export function uvSphereMesh(radius = 0.5, segments = 32, rings = 16) {
   }
 
   const bottom = vertices.push([0, -r, 0]);
-  const firstRing = 1;
-  const lastRing = 1 + (stacks - 2) * slices;
+  const firstRing = 2;
+  const lastRing = 2 + (stacks - 2) * slices;
 
   for (let column = 0; column < slices; column++) {
     const next = (column + 1) % slices;
@@ -136,7 +136,7 @@ export function uvSphereMesh(radius = 0.5, segments = 32, rings = 16) {
   }
 
   for (let row = 0; row < stacks - 2; row++) {
-    const current = 1 + row * slices;
+    const current = firstRing + row * slices;
     const nextRing = current + slices;
     for (let column = 0; column < slices; column++) {
       const next = (column + 1) % slices;
