@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import { createPresetParts, MODEL_TYPES } from "./model-library.js";
+import { createPresetParts, MODEL_TYPES, MODEL_CATALOG } from "./model-library.js";
 import { createSculptMesh, sculptMesh, meshQuality } from "./ai-mesh.js";
 import { buildStlText, buildGlbBuffer } from "./mesh-exports.js";
 import { renderDetailedPreview } from "./preview.js";
-import { roundedBoxMesh, uvSphereMesh, validateMesh } from "./geometry.js";
+import { roundedBoxMesh, uvSphereMesh, extrudePolygonMesh, validateMesh } from "./geometry.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -119,7 +119,7 @@ function makePartMesh(p) {
   const size=clamp(Number(p.size??1),0.001,1000), radius=clamp(Number(p.radius??0.5),0.001,500), height=clamp(Number(p.height??1),0.001,1000);
   switch(p.primitive){
     case "cube": return boxMesh(size);
-    case "rounded_box": return roundedBoxMesh(
+    case "extrude": return extrudePolygonMesh(p.outline, height);\n    case "rounded_box": return roundedBoxMesh(
       clamp(Number(p.width ?? size), 0.001, 1000),
       clamp(Number(p.height ?? height), 0.001, 1000),
       clamp(Number(p.depth ?? size), 0.001, 1000),
@@ -232,7 +232,7 @@ function buildScene(name, parts) {
 }
 const partSchema=z.object({
   name:z.string().max(48).optional(),
-  primitive:z.enum(["cube","rounded_box","sphere","ico_sphere","cylinder","cone","torus","plane","lathe","tube"]),
+  primitive:z.enum(["cube","rounded_box","extrude","sphere","ico_sphere","cylinder","cone","torus","plane","lathe","tube"]),
   position:z.array(z.number()).length(3).optional(),
   rotation:z.array(z.number()).length(3).optional(),
   scale:z.array(z.number().positive().max(1000)).length(3).optional(),
@@ -250,7 +250,7 @@ const partSchema=z.object({
   segments:z.number().int().min(8).max(96).optional(),
   rings:z.number().int().min(4).max(64).optional(),
   subdivisions:z.number().int().min(0).max(4).optional(),
-  profile:z.array(z.array(z.number()).length(2)).min(2).max(40).optional(),
+  profile:z.array(z.array(z.number()).length(2)).min(2).max(40).optional(),\n  outline:z.array(z.array(z.number()).length(2)).min(3).max(128).optional(),
   path:z.array(z.array(z.number()).length(3)).min(2).max(40).optional(),
   tube_radius:z.number().positive().max(100).optional()
 });
@@ -264,7 +264,7 @@ function modelContent(text,result,id) {
 }
 function makeMcpServer() {
   const base=publicBaseUrl();
-  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.4.0",description:"AI-first procedural 3D modelling and vertex-sculpt engine with bevelled geometry, quality diagnostics, product presets and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
+  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.5.0",description:"AI-first procedural 3D modelling with an agent-readable object catalogue, architectural and appliance presets, extruded geometry, vertex sculpting and mesh validation.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
   server.tool("get_model_preview","Return a detailed four-angle image preview and touch-friendly interactive 3D viewer for any generated MORPHIX model. Call this after creating or refining an asset so the AI can inspect the whole model, not a primitive thumbnail.",{
     model_id:z.string().uuid()
   },async({model_id})=>{
@@ -285,16 +285,16 @@ function makeMcpServer() {
     const invalid=reports.filter(item=>!item.report.valid).map(item=>item.name);
     return {content:[{type:"text",text:"MORPHIX MESH VALIDATION\nModel: "+item.name+"\nParts: "+reports.length+"\n"+JSON.stringify(totals,null,2)+"\nInvalid components: "+(invalid.join(", ")||"none")+"\nBoundary edges may be intentional for open surfaces; inspect part context before treating them as defects."}]};
   });
-  server.tool("list_3d_tools","List the AI-first modelling, sculpting, preview and export tools.",{},async()=>({content:[{type:"text",text:"Tools: create_model, build_3d_scene, create_sculpted_model, refine_3d_model, analyze_3d_scene, validate_3d_model, get_model_preview, create_3d_primitive, list_model_types, get_ai_modeling_guide and get_integration_status. Geometry includes bevelled rounded boxes, procedural primitives, curved profiles and vertex sculpting. Builds return detailed inline four-angle previews, interactive mobile GLB viewer links, GLB, STL, OBJ and MTL exports. Sculpt brushes include clay, draw, inflate, move, pull, smooth, flatten, crease and pinch."}]}));
+  server.tool("list_3d_tools","List the AI-first modelling, sculpting, preview and export tools.",{},async()=>({content:[{type:"text",text:"Tools: get_modeling_catalog, create_model, build_3d_scene, create_sculpted_model, refine_3d_model, analyze_3d_scene, validate_3d_model, get_model_preview, create_3d_primitive, list_model_types, get_ai_modeling_guide and get_integration_status. Geometry includes bevelled rounded boxes, procedural primitives, curved profiles and vertex sculpting. Builds return detailed inline four-angle previews, interactive mobile GLB viewer links, GLB, STL, OBJ and MTL exports. Sculpt brushes include clay, draw, inflate, move, pull, smooth, flatten, crease and pinch."}]}));
   server.tool("get_integration_status","Explain what this server can and cannot do with external 3D editors.",{},async()=>({content:[{type:"text",text:"MORPHIX is an AI-first procedural modeling and vertex-sculpt engine with clay brushes, symmetry, iterative targeted refinement, scene-plan checks, detailed four-angle previews, a touch-friendly GLB viewer and GLB/STL/OBJ/MTL exports. It is not a neural text-to-3D model or a full Blender runtime. The connected AI interprets requests and calls MORPHIX tools; the viewer lets people inspect and rotate the actual GLB on mobile."}]}));
 
   server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
     content:[{type:"text",text:[
       "MORPHIX AI-FIRST MODELLING PLAYBOOK",
-      "MANDATORY COMPLETE-ASSET RULE: if the user asks for a laptop, car, chair or other whole object, never substitute a single primitive. Use create_model for a matching preset or build_3d_scene with all essential named components. Prefer high detail for hero assets and inspect the actual full-model preview before replying. Never claim a finished model until the whole requested object exists.",
+      "MANDATORY COMPLETE-ASSET RULE: if the user asks for a laptop, phone, house, cooler, refrigerator, vehicle, chair or other whole object, never substitute one primitive. Call get_modeling_catalog to find the nearest full-object recipe, then create_model at high detail. If no matching recipe exists, plan a complete assembly with build_3d_scene and purposeful named components. Inspect the actual preview, validate geometry and refine visible defects before replying.",
       "FAST WORKFLOW: understand the brief → choose a full preset or create a named component plan → optionally analyze the plan → build the complete object once → inspect the returned four-angle preview → open the interactive viewer or call get_model_preview → refine what needs improvement.",
       "1. Plan proportions, silhouette, axes, main forms, secondary structures and purposeful details. Do not use random extra parts to imitate detail. For product-like assets, explicitly create the chassis/body, structural forms, functional components, controls, fasteners, openings and accents as appropriate.",
-      "2. For a familiar object use create_model. For a laptop, call create_model(model_type=laptop, detail=high, style=ultrabook|workstation|gaming, screen_angle=95..135). High detail is the default for create_model; choose medium or low only when latency or memory matters more than detail. This makes individually modelled rounded keycaps, legends, a recessed trackpad, layered screen, configurable articulated lid angle, dual hinges, I/O details, acoustic slots, ventilation and feet in one call. For custom hard-surface objects use build_3d_scene with named parts. Available forms include cubes, bevelled rounded boxes, spheres, cylinders, cones, toruses, planes, rotational lathe profiles and curved tube paths.",
+      "2. Call get_modeling_catalog first when the requested object might match a preset. House: use create_model(model_type=house, detail=high) for separated walls, windows, shutters, a gabled roof, chimney, porch and foundation; colour options are wall_color, roof_color and trim_color. Air cooler: use create_model(model_type=air_cooler, detail=high) for an evaporative pad, guarded fan, louvers, water reservoir, controls, exhaust and casters. Water cooler, refrigerator and washing machine presets also include their recognisable functional assemblies. Laptop: call create_model(model_type=laptop, detail=high, style=ultrabook|workstation|gaming, screen_angle=95..135) for individual keycaps, screen layers, hinge, ports, speakers, cooling and feet. High detail is the default; choose medium or low only when latency or memory is more important than model detail. For products without a preset, plan a complete named assembly using build_3d_scene. Available geometry includes bevelled rounded boxes, polygon extrusions, cubes, spheres, cylinders, cones, toruses, planes, rotational lathe profiles and curved tube paths.",
       "3. For organic surfaces use create_sculpted_model with base sphere, head, torso, blob, stone or cube. Send many brush strokes in one call to reduce round trips. Brushes: clay, draw, inflate, move, pull, smooth, flatten, crease and pinch.",
       "4. Sculpt stroke fields: brush, center [x,y,z], radius, strength and optional direction [x,y,z]. Use local coordinates around the base mesh. Enable x/y/z symmetry for mirrored forms. Build volume with clay/draw, inflate silhouettes, smooth rough transitions, flatten planes, crease grooves and pinch narrow features.",
       "5. Use tube paths for curved handles, horns, branches, cables, pipes and tentacles. Use lathe profiles for vases, bottles, knobs and rotationally symmetric shapes.",
@@ -304,21 +304,27 @@ function makeMcpServer() {
       "MORPHIX is a procedural geometry and vertex-sculpt engine, not an LLM, neural text-to-3D model, Blender runtime or interactive touch-screen viewport. The connected AI translates the user's prompt into tool calls. Full voxel remeshing, dynamic topology, UV painting, rigging, animation and photorealistic PBR rendering are not implemented yet."
     ].join("\n")}]
   }));
-  server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
-    content:[{type:"text",text:"Available model types: "+MODEL_TYPES.join(", ")+". Use create_model with a model_type and detail level. Presets create actual multi-part geometry; use build_3d_scene for custom assemblies."}]
+  server.tool("get_modeling_catalog","Return the complete AI-readable asset catalogue with categories, descriptions and the major components each preset generates. Use this before designing an unfamiliar object so the right full-object recipe is selected.",{},async()=>({
+    content:[{type:"text",text:"MORPHIX AI MODEL CATALOG\n"+MODEL_CATALOG.map(item=>item.type+" ["+item.category+"] — "+item.description+" Recommended detail: "+item.recommendedDetail+".").join("\n")+"\n\nFor an object not in the catalogue, use build_3d_scene with named components or create_3d_primitive for reusable custom geometry."}]
   }));
-  server.tool("create_model","Create a complete multi-component product or object in one AI call. The laptop preset supports ultrabook, workstation and gaming designs, configurable screen angle, custom body/accent colours, individually modelled rounded keycaps, display layers, hinges, touchpad, ports, speakers, cooling and feet. Use high detail for hero assets. Returns the real generated geometry, validation diagnostics, four-angle preview, mobile viewer and exports.",{
+  server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
+    content:[{type:"text",text:"Available model types: "+MODEL_TYPES.join(", ")+". Categories: architecture, home_appliance, electronics, transport, furniture, household, home, nature and character. Use get_modeling_catalog for full component descriptions and create_model for a complete preset in one call."}]
+  }));
+  server.tool("create_model","Generate a complete, named multi-component object in one call. Available architectural and appliance recipes include a detailed house, air cooler, water cooler, refrigerator and washing machine, plus laptops, phones, monitors, vehicles, furniture, characters and household objects. High detail is the default. For laptops use style=ultrabook|workstation|gaming and screen_angle. For houses use wall_color, roof_color and trim_color. For coolers and other appliances use body_color and accent_color. The result is real geometry with diagnostics, four-angle preview, mobile viewer and downloadable GLB/STL/OBJ.",{
     model_type:z.string().min(2).max(40),
     detail:z.enum(["low","medium","high"]).default("high"),
-    style:z.enum(["ultrabook","workstation","gaming"]).default("ultrabook"),
+    style:z.string().max(30).default("ultrabook"),
     screen_angle:z.number().min(95).max(135).default(110),
     body_color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     accent_color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    wall_color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    roof_color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    trim_color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     name:z.string().max(80).optional()
-  },async({model_type,detail,style,screen_angle,body_color,accent_color,name})=>{
+  },async({model_type,detail,style,screen_angle,body_color,accent_color,wall_color,roof_color,trim_color,name})=>{
     try {
       const startedAt=process.hrtime.bigint();
-      const parts=createPresetParts(model_type,detail,{style,screen_angle,body_color,accent_color});
+      const parts=createPresetParts(model_type,detail,{style,screen_angle,body_color,accent_color,wall_color,roof_color,trim_color});
       const modelName=name||model_type;
       const result=buildScene(modelName,parts);
       result.stats.generationMs=Number((Number(process.hrtime.bigint()-startedAt)/1e6).toFixed(2));
@@ -460,7 +466,7 @@ function makeMcpServer() {
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.4.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","validate_3d_model","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.5.0",logo:publicBaseUrl()+"/morphix.svg",tools:["get_modeling_catalog","build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","validate_3d_model","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg|stl|glb)$/i);
   if(!match)return res.status(404).send("Model not found");
@@ -533,4 +539,4 @@ app.all("/mcp",async(req,res)=>{
   catch(error){console.error("MCP request failed:",error);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.4.0 listening on "+port));
+app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.5.0 listening on "+port));
