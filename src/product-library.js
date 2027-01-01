@@ -60,7 +60,7 @@ function arrayPart(name,position,boxes,color,detail=2,material){
 }
 
 export function createPremiumLaptopParts(detail="high"){
-  const high=detail==="high";
+  const high=detail==="high",medium=detail==="medium";
   const parts=[];
   const aluminum="#aeb9c7",edge="#738194",dark="#111827",key="#354255";
   const glass="#172c43",accent="#3989d8",black="#080d14";
@@ -73,7 +73,7 @@ export function createPremiumLaptopParts(detail="high"){
   parts.push(roundedPart("precision_glass_trackpad",[0,0.129,0.62],[0.85,0.014,0.47],"#c2ccd7",0.055,8,{metallic:0.18,roughness:0.2}));
   parts.push(roundedPart("trackpad_active_surface",[0,0.138,0.62],[0.79,0.006,0.41],"#a8b5c4",0.045,8,{metallic:0.12,roughness:0.28}));
   // One fused mesh holds individually modeled, raised keycaps for fast generation.
-  const rowCounts=[14,14,13,12,10],keyBoxes=[];
+  const rowCounts=high?[14,14,13,12,10]:medium?[13,13,12,11,9]:[12,12,11,10,8],keyBoxes=[];
   rowCounts.forEach((count,row)=>{
     const spacing=2.0/(count-1),width=Math.min(0.137,spacing*0.86);
     for(let col=0;col<count;col++){
@@ -87,7 +87,7 @@ export function createPremiumLaptopParts(detail="high"){
   parts.push(arrayPart("individual_sculpted_keycap_array",[0,0.166,0],keyBoxes,"#46566a",2,{metallic:0.18,roughness:0.3}));
   // Function-row legends are small geometry accents, not a texture baked onto the keys.
   const legends=[];
-  const legendCount=high?14:10;
+  const legendCount=high?14:medium?12:10;
   for(let i=0;i<legendCount;i++){
     const x=-0.98+i*(1.96/(legendCount-1));
     legends.push({center:[x,0,0],size:[0.045,0.004,0.012],radius:0.003});
@@ -98,7 +98,7 @@ export function createPremiumLaptopParts(detail="high"){
   parts.push(roundedPart("front_status_led",[0,0.103,0.975],[0.09,0.012,0.018],accent,0.008,3,{emissive:"#1c70db",roughness:0.18}));
   // Stereo speaker grilles use a single efficient mesh containing many real openings/slots.
   const speakerSlots=[];
-  const slotCount=high?23:15;
+  const slotCount=high?23:medium?19:15;
   for(const side of [-1,1])for(let i=0;i<slotCount;i++){
     speakerSlots.push({center:[side*1.18,0,(i-(slotCount-1)/2)*0.025],size:[0.009,0.006,0.014],radius:0.003});
   }
@@ -135,7 +135,7 @@ export function createPremiumLaptopParts(detail="high"){
   for(const [name,pos,size] of ports)parts.push(roundedPart(name,pos,size,black,0.018,4,{metallic:0.38,roughness:0.32}));
   // Bottom ventilation slot bank and service hatch.
   const vents=[];
-  for(let row=0;row<3;row++)for(let col=0;col<(high?19:13);col++){
+  for(let row=0;row<3;row++)for(let col=0;col<(high?19:medium?16:13);col++){
     vents.push({center:[-0.82+col*0.091,0,-0.2+row*0.12],size:[0.052,0.006,0.026],radius:0.009});
   }
   parts.push(arrayPart("underside_thermal_vent_array",[0,-0.108,0],vents,"#34404f",2));
