@@ -2,7 +2,7 @@
 
 ![MORPHIX logo](https://threed-modelling-mcp.onrender.com/morphix.svg)
 
-**MORPHIX 1.3.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
+**MORPHIX 1.4.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
 
 MCP endpoint: `https://threed-modelling-mcp.onrender.com/mcp`
 
@@ -29,7 +29,7 @@ The build tools return an inline preview image as well as download links. This m
 - `get_ai_modeling_guide` — instruct the AI on planning, building, inspecting and refining.
 - `list_model_types`, `list_3d_tools`, `get_integration_status` — discover capabilities and presets.
 
-## Sculpting
+## Premium product modeling\n\nThe laptop preset now builds a multi-part product assembly: precision-rounded unibody and lid, separate display glass and bezel, individually raised keyboard keycaps in a fused mesh, trackpad layers, stereo speaker slots, camera and microphone details, hinges, side I/O, underside ventilation, service panel, feet, fasteners and exterior accents. Low, medium and high settings change actual generated geometry density.\n\nThis is still procedural geometry rather than photo-derived CAD: exact brand-specific dimensions, internal electronics, functional circuits, physically accurate hinge mechanics and production-ready manufacturing tolerances are not implied. The model is intended as a detailed editable visual asset.\n\n## Sculpting
 
 Sculpt tools support **clay, draw, inflate, move, pull, smooth, flatten, crease and pinch** brushes with X/Y/Z symmetry.
 
@@ -67,7 +67,7 @@ MORPHIX is a procedural geometry and vertex-sculpt engine. It is **not** an LLM,
 
 The sculpt engine provides vertex-level brushes and symmetry, but does not yet offer voxel remeshing, dynamic topology, multiresolution sculpt layers, UV unwrapping, texture painting, rigging, animation, physics, CAD constraints, automatic retopology or a full PBR render engine. The mobile viewer is for inspecting and manipulating the camera around a model; it is not yet a complete mobile modeling workspace with direct on-screen sculpt brushes.
 
-Current scene limits: 60 parts and 180,000 faces. Use high resolution on prominent forms, not on every small detail.
+Current scene limits: 60 parts and 180,000 faces. The premium laptop uses merged detail meshes to preserve the scene-part budget while retaining many visible elements. Use high resolution on prominent forms, not on every small detail.
 
 ## Run locally
 
