@@ -7,6 +7,7 @@ import { createPresetParts, MODEL_TYPES } from "./model-library.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
+app.use(express.static("public", { maxAge: "1h", fallthrough: true }));
 const generatedModels = new Map();
 const MODEL_TTL_MS = 60 * 60 * 1000;
 const MAX_STORED_MODELS = 40;
@@ -150,11 +151,12 @@ function buildScene(name, parts) {
     const m=makePartMesh(part);faceCount+=m.faces.length;
     if(faceCount>MAX_FACES)throw new Error("Model exceeds the face safety limit. Reduce segments, rings, or parts.");
     const objectName=safeName(part.name,"part_"+(i+1)),matName="mat_"+(i+1),rgb=hexRgb(colorHex(part.color));
+    const material=part.material||{},metallic=clamp(Number(material.metallic??0),0,1),roughness=clamp(Number(material.roughness??0.65),0.02,1),opacity=clamp(Number(material.opacity??1),0.05,1),emissive=hexRgb(colorHex(material.emissive||"#000000"));
     obj.push("g "+objectName,"usemtl "+matName,"s 1");
     for(const v of m.vertices){const p=transformPoint(v,part);obj.push("v "+p.map(n=>n.toFixed(6)).join(" "));}
     for(const f of m.faces)obj.push("f "+f.map(n=>n+offset).join(" "));
     offset+=m.vertices.length;
-    mtl.push("newmtl "+matName,"Ka 0.08 0.08 0.08","Kd "+rgb.map(n=>n.toFixed(4)).join(" "),"Ks 0.18 0.18 0.18","Ns 32","illum 2","");
+    mtl.push("newmtl "+matName,"Ka 0.04 0.04 0.04","Kd "+rgb.map(n=>n.toFixed(4)).join(" "),"Ks "+[0.12+metallic*0.78,0.12+metallic*0.78,0.12+metallic*0.78].map(n=>n.toFixed(4)).join(" "),"Ns "+Math.round(8+(1-roughness)*992),"d "+opacity,"Ke "+emissive.map(n=>n.toFixed(4)).join(" "),"illum "+(metallic>0.5?3:2),"");
   });
   return {objText:obj.join("\n")+"\n",mtlText:mtl.join("\n")+"\n",previewSvg:renderPreviewSvg(parts,name),stats:{parts:parts.length,vertices:offset,faces:faceCount}};
 }
@@ -165,6 +167,7 @@ const partSchema=z.object({
   rotation:z.array(z.number()).length(3).optional(),
   scale:z.array(z.number().positive().max(1000)).length(3).optional(),
   color:z.string().optional(),
+  material:z.object({metallic:z.number().min(0).max(1).optional(),roughness:z.number().min(0.02).max(1).optional(),opacity:z.number().min(0.05).max(1).optional(),emissive:z.string().optional()}).optional(),
   size:z.number().positive().max(1000).optional(),
   radius:z.number().positive().max(500).optional(),
   height:z.number().positive().max(1000).optional(),
@@ -228,13 +231,13 @@ function makeMcpServer() {
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
     return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nPreview: "+base+".svg\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
   });
-  server.tool("build_3d_scene","Build a complete multi-part 3D model in ONE call. For a detailed object, plan its silhouette and components, then create 5–40 named parts using cubes, spheres, ico_spheres, cylinders, cones, toruses and planes. Set each part's position, rotation in degrees, scale and colour. Use higher segments/rings for curved hero parts and lower values for small details. The server assembles all geometry into one OBJ and matching MTL material file. This is procedural mesh construction, not a neural text-to-3D model or a Blender runtime.",{
+  server.tool("build_3d_scene","Build a complete multi-part 3D model in ONE call. For a detailed object, plan its silhouette and components, then create 5–40 named parts using cubes, spheres, ico_spheres, cylinders, cones, toruses and planes. Set each part's position, rotation in degrees, scale, colour and optional material settings (metallic, roughness, opacity, emissive). Use higher segments/rings for curved hero parts and lower values for small details. The server assembles all geometry into one OBJ and matching MTL material file. This is procedural mesh construction, not a neural text-to-3D model or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
     parts:z.array(partSchema).min(1).max(60)
   },async({name,parts})=>{
     try{
       const result=buildScene(name,parts),id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
-      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\nPreview: "+base+".svg\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Materials and colours are defined in the MTL. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
+      return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\nPreview: "+base+".svg\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Colours and basic specular, roughness-derived shininess, opacity and emissive hints are written to MTL; support varies by OBJ importer and this is not a full PBR pipeline. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]}};
   });
   return server;
