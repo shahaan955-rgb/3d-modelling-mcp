@@ -20,9 +20,24 @@ function inferAssemblyGroup(name) {
   if(/seat|backrest|cushion|pillow|mattress|tabletop|leg|drawer|arm|shelf/.test(value)) return "Furniture/Assembly";
   return "General/Details";
 }
+function inferMaterial(name) {
+  const value=String(name||"").toLowerCase();
+  if(/glass|lens|window_glass|display_glass|water_bottle|bottle_body/.test(value))
+    return {metallic:0.04,roughness:0.12,opacity:0.72};
+  if(/aluminium|aluminum|metal|hinge|screw|steel|alloy|handle|ring|grille/.test(value))
+    return {metallic:0.78,roughness:0.28};
+  if(/rubber|gasket|tire|tyre|caster|foot|pad|seal/.test(value))
+    return {metallic:0.02,roughness:0.84};
+  if(/wood|timber|roof_tile|door|shelf|book|cushion|fabric|mattress/.test(value))
+    return {metallic:0.02,roughness:0.76};
+  if(/plastic|cabinet|panel|bezel|button|knob|louver|shutter/.test(value))
+    return {metallic:0.12,roughness:0.48};
+  return {metallic:0.06,roughness:0.62};
+}
 const part = (parts, primitive, name, position, scale, color, extra={}) => {
   const group=extra.group||inferAssemblyGroup(name);
-  parts.push({primitive,name,position,scale,color,...(group?{group}:{}),...extra});
+  const material=extra.material||inferMaterial(name);
+  parts.push({primitive,name,position,scale,color,material,...(group?{group}:{}),...extra});
 };
 const box = (p,n,pos,scale,color,extra={}) => part(p,"cube",n,pos,scale,color,Array.isArray(extra)?{rotation:extra}:extra);
 const cyl = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
