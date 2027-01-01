@@ -59,10 +59,24 @@ export function buildGlbBuffer(parts,getMesh,transformPoint){
     const color=rgb(part.color),mat=part.material||{};
     materials.push({name:String(part.name||"material_"+pi),pbrMetallicRoughness:{baseColorFactor:[color[0],color[1],color[2],clamp(Number(mat.opacity??1),0.05,1)],metallicFactor:clamp(Number(mat.metallic??0),0,1),roughnessFactor:clamp(Number(mat.roughness??0.65),0.02,1)},emissiveFactor:rgb(mat.emissive||"#000000")});
     meshes.push({name:String(part.name||"mesh_"+pi),primitives:[{attributes:{POSITION:pa,NORMAL:na},indices:ia,material:pi,mode:4}]});
-    nodes.push({name:String(part.name||"part_"+pi),mesh:pi});
+    nodes.push({name:String(part.name||"part_"+pi),mesh:pi,extras:{morphix:{component:String(part.name||"part_"+pi),group:part.group||null}}});
   }
   const binary=Buffer.concat(chunks);
-  const gltf={asset:{version:"2.0",generator:"MORPHIX AI 3D Model Engine"},scene:0,scenes:[{nodes:nodes.map((_,i)=>i)}],nodes,meshes,materials,accessors,bufferViews:views,buffers:[{byteLength:binary.length}]};
+  // Preserve semantic assembly groups as parent nodes in the exported glTF scene.
+  const roots=[];
+  const groups=new Map();
+  for(let index=0;index<nodes.length;index++){
+    const group=parts[index].group;
+    if(!group){roots.push(index);continue;}
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(index);
+  }
+  for(const [group,children] of groups){
+    const nodeIndex=nodes.length;
+    nodes.push({name:group,children,extras:{morphix:{group:true}}});
+    roots.push(nodeIndex);
+  }
+  const gltf={asset:{version:"2.0",generator:"MORPHIX AI 3D Model Engine"},scene:0,scenes:[{nodes:roots}],nodes,meshes,materials,accessors,bufferViews:views,buffers:[{byteLength:binary.length}]};
   let json=Buffer.from(JSON.stringify(gltf));const jp=(4-json.length%4)%4;if(jp)json=Buffer.concat([json,Buffer.alloc(jp,0x20)]);
   const bp=(4-binary.length%4)%4,bin=bp?Buffer.concat([binary,Buffer.alloc(bp)]):binary;
   const total=12+8+json.length+8+bin.length,glb=Buffer.alloc(total);

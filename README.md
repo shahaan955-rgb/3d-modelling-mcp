@@ -2,7 +2,7 @@
 
 ![MORPHIX logo](https://threed-modelling-mcp.onrender.com/morphix.svg)
 
-**MORPHIX 1.3.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
+**MORPHIX 1.5.0** is an AI-first procedural mesh-building and vertex-sculpt MCP server. It is designed around a short loop: the AI interprets a brief, creates the complete object, inspects a detailed preview, then makes targeted edits.
 
 MCP endpoint: `https://threed-modelling-mcp.onrender.com/mcp`
 
@@ -19,15 +19,34 @@ The build tools return an inline preview image as well as download links. This m
 
 ## Main tools
 
-- `create_model` — generate a complete preset asset: laptop, car, sports car, chair, table, mug, bottle, house, tree, flower, robot, monster, smartphone, monitor, keyboard, mouse, headphones, desk lamp, sofa, bed, bookshelf, rocket, airplane and bicycle.
+- `get_modeling_catalog` — return AI-readable categories and descriptions of every complete-object recipe.
+- `generate_asset` — one-call natural-language router for complete presets such as a laptop, phone, house, air cooler, water dispenser, refrigerator or washing machine.
+- `create_model` — generate a complete preset asset in one call. The upgraded laptop supports ultrabook, workstation and gaming styles, a configurable screen angle, individual rounded keycaps and legends, touchpad, layered display, dual hinges, I/O ports, speaker slots, vents and underside feet. The house preset includes independently named walls, foundation, windows, shutters, gabled roof panels, tiles, chimney and porch. Appliance presets include an evaporative air cooler, water dispenser, refrigerator and front-load washing machine. Other presets include cars, furniture, robots, phones, monitors, keyboards and more.
 - `build_3d_scene` — assemble custom multi-part objects from named components.
 - `create_sculpted_model` — create an organic base mesh and apply multiple sculpting strokes in one AI call.
+- `get_model_structure` — inspect semantic assembly groups and exact component names before editing.
 - `refine_3d_model` — targeted move, rotate, scale, recolor, material, duplicate, mirror, delete and sculpt operations. Each edit creates a new version; the previous model remains available until expiry.
-- `analyze_3d_scene` — estimate geometry cost and flag duplicate component names or low resolution on curved parts before building.
+- `analyze_3d_scene` — estimate geometry cost and flag duplicate component names, invalid mesh data, degenerate triangles and low resolution on curved parts before building.
+- `validate_3d_model` — inspect a stored model's mesh integrity, including invalid indices, non-finite vertices, degenerate triangles, duplicate faces, boundary edges and non-manifold edges.
 - `get_model_preview` — retrieve the detailed four-angle preview and touch-friendly viewer for an earlier model ID.
-- `create_3d_primitive` — create one mesh, including curved tubes and rotational lathe profiles.
+- `create_3d_primitive` — create one mesh, including bevelled rounded boxes, concave polygon extrusions, curved tubes and rotational lathe profiles.
 - `get_ai_modeling_guide` — instruct the AI on planning, building, inspecting and refining.
 - `list_model_types`, `list_3d_tools`, `get_integration_status` — discover capabilities and presets.
+
+## AI-first modelling catalogue (1.5.0)
+
+MORPHIX 1.4 adds a reusable bevelled rounded-box geometry primitive and a mesh-integrity validator. The laptop preset is now a multi-part product assembly rather than a few large blocks: it includes an aluminium-style chassis, separately modelled rounded keycaps, selected key legends, a recessed touchpad, layered bezel/glass/display surfaces, a configurable lid opening angle with dual hinges, side I/O details, speaker slots, cooling vents, rubber feet and service fasteners. Select `style` as `ultrabook`, `workstation` or `gaming`; optional `body_color` and `accent_color` values accept six-digit hex colours. The screen-angle parameter is constrained to 95–135 degrees. The smartphone and monitor presets now use the same bevelled geometry system for rounded unibody frames, camera assemblies, layered screens, display bezels, stands and vents. `create_model` defaults to high detail and reports the measured end-to-end generation, validation, preview and export duration; the actual result depends on server load and model complexity.
+
+For an AI agent, one `create_model` call can generate each complete preset, without asking the model to manually place every primitive. The catalogue includes:
+
+- **Architecture:** house with separate facade walls, window and door assemblies, gabled roof panels and tiles, porch, foundation and chimney.
+- **Appliances:** air cooler with evaporative pad, guarded fan, outlet louvers, water reservoir, control panel and casters; water dispenser; refrigerator; front-load washing machine.
+- **Electronics:** detailed laptop variants, smartphone and monitor.
+- **Vehicles, furniture, characters and household objects:** the remaining reusable presets.
+
+The new `get_modeling_catalog` tool gives the AI a description of every preset and its main assemblies; `generate_asset` accepts a natural-language brief and routes common object names to a complete preset in one call. Generated components are assigned semantic groups and material-aware PBR defaults. GLB exports preserve the hierarchy as parent nodes, and `get_model_structure` returns exact component names for AI-directed refinement. The new `extrude` primitive builds closed solid geometry from convex or concave 2D profiles, making architectural outlines and custom panels easier to construct. `validate_3d_model` reports structural diagnostics; boundary edges can be intentional for open surfaces and should be interpreted in context.
+
+The laptop benchmark remains a repeatable high-detail performance baseline. Its timings are measured on the CI runner, not assumed to match every deployment.
 
 ## Sculpting
 
@@ -59,7 +78,7 @@ Every built model returns:
 - **OBJ + MTL** — broad compatibility; keep the files together.
 - **SVG** — high-resolution multi-angle geometry preview.
 
-Downloads and stored model IDs expire after one hour or when the service restarts. The service keeps a small rolling cache to control memory use.
+Downloads and stored model IDs expire after one hour or when the service restarts. The service retains the two most recent models to bound memory use; generating additional models can evict the oldest cached model.
 
 ## Current limits
 
@@ -67,7 +86,7 @@ MORPHIX is a procedural geometry and vertex-sculpt engine. It is **not** an LLM,
 
 The sculpt engine provides vertex-level brushes and symmetry, but does not yet offer voxel remeshing, dynamic topology, multiresolution sculpt layers, UV unwrapping, texture painting, rigging, animation, physics, CAD constraints, automatic retopology or a full PBR render engine. The mobile viewer is for inspecting and manipulating the camera around a model; it is not yet a complete mobile modeling workspace with direct on-screen sculpt brushes.
 
-Current scene limits: 60 parts and 180,000 faces. Use high resolution on prominent forms, not on every small detail.
+Current scene limits: 180 parts and 180,000 faces. These limits are safety boundaries, not a recommendation to fill every model with unnecessary geometry. Use high resolution on prominent forms, not on every small detail.
 
 ## Run locally
 
@@ -76,8 +95,11 @@ Requires Node.js 20 or newer.
 ```bash
 npm install
 npm test
+npm run benchmark:laptop
 npm start
 ```
+
+The laptop benchmark reports real preset, geometry/validation, GLB/STL export and four-angle preview timings, plus mesh counts and memory delta. GitHub Actions runs it alongside the test suite.
 
 The server listens on port 3000 by default (or the `PORT` environment variable).
 

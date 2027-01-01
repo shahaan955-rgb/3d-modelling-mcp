@@ -35,3 +35,23 @@ test("GLB exporter writes a version 2 binary glTF container",()=>{
   assert.equal(json.accessors.length,3);
   assert.equal(json.materials[0].name,"triangle");
 });
+
+test("GLB export preserves AI semantic assembly groups as parent nodes",()=>{
+  const body={...trianglePart,name:"body_panel",group:"Laptop/Chassis"};
+  const key={...trianglePart,name:"keycap_01",group:"Laptop/Keyboard",position:[2,0,0]};
+  const glb=buildGlbBuffer([body,key],getMesh,transform);
+  const jsonLength=glb.readUInt32LE(12);
+  const json=JSON.parse(glb.subarray(20,20+jsonLength).toString("utf8").trim());
+  assert.equal(json.nodes.length,4);
+  const roots=json.scenes[0].nodes;
+  assert.equal(roots.length,2);
+  const parentNodes=roots.map(index=>json.nodes[index]);
+  assert.ok(parentNodes.some(node=>node.name==="Laptop/Chassis"));
+  assert.ok(parentNodes.some(node=>node.name==="Laptop/Keyboard"));
+  for(const parent of parentNodes) {
+    assert.equal(parent.children.length,1);
+    const child=json.nodes[parent.children[0]];
+    assert.ok(child.mesh===0||child.mesh===1);
+    assert.equal(child.extras.morphix.group,parent.name);
+  }
+});
