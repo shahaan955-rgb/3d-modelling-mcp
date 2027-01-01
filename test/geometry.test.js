@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { roundedBoxMesh, validateMesh } from "../src/geometry.js";
+import { roundedBoxMesh, uvSphereMesh, validateMesh } from "../src/geometry.js";
 import { buildGlbBuffer, buildStlText } from "../src/mesh-exports.js";
 import { createPresetParts } from "../src/model-library.js";
 
@@ -69,4 +69,15 @@ test("bevelled product geometry survives GLB and STL export",()=>{
   assert.match(stl,/solid MORPHIX/);
   assert.match(stl,/endsolid MORPHIX/);
   assert.ok((stl.match(/facet normal/g)||[]).length>100);
+});
+
+test("UV sphere has shared pole vertices, closed edges and no degenerate triangles",()=>{
+  const sphere=uvSphereMesh(0.5,32,16);
+  const report=validateMesh(sphere);
+  assert.equal(report.valid,true);
+  assert.equal(report.boundaryEdges,0);
+  assert.equal(report.nonManifoldEdges,0);
+  assert.equal(report.degenerateTriangles,0);
+  assert.equal(report.triangles,960);
+  assert.equal(report.vertices,482);
 });
