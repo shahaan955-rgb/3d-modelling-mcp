@@ -102,6 +102,60 @@ export function roundedBoxMesh(width = 1, height = 1, depth = 1, radius = 0.04, 
   return { vertices, faces };
 }
 
+/**
+ * UV sphere without duplicated pole vertices or zero-area pole triangles.
+ * Faces use outward winding and share the seam vertices.
+ */
+export function uvSphereMesh(radius = 0.5, segments = 32, rings = 16) {
+  const r = Number(radius);
+  if (!Number.isFinite(r) || r <= 0) throw new Error("Sphere radius must be finite and positive.");
+  const slices = Math.round(clamp(Number(segments) || 32, 8, 128));
+  const stacks = Math.round(clamp(Number(rings) || 16, 4, 128));
+  const vertices = [[0, r, 0]];
+  const faces = [];
+
+  for (let row = 1; row < stacks; row++) {
+    const phi = Math.PI * row / stacks;
+    for (let column = 0; column < slices; column++) {
+      const theta = 2 * Math.PI * column / slices;
+      vertices.push([
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
+      ]);
+    }
+  }
+
+  const bottom = vertices.push([0, -r, 0]);
+  const firstRing = 1;
+  const lastRing = 1 + (stacks - 2) * slices;
+
+  for (let column = 0; column < slices; column++) {
+    const next = (column + 1) % slices;
+    faces.push([1, firstRing + next, firstRing + column]);
+  }
+
+  for (let row = 0; row < stacks - 2; row++) {
+    const current = 1 + row * slices;
+    const nextRing = current + slices;
+    for (let column = 0; column < slices; column++) {
+      const next = (column + 1) % slices;
+      const a = current + column;
+      const b = nextRing + column;
+      const c = nextRing + next;
+      const d = current + next;
+      faces.push([a, c, b], [a, d, c]);
+    }
+  }
+
+  for (let column = 0; column < slices; column++) {
+    const next = (column + 1) % slices;
+    faces.push([lastRing + column, lastRing + next, bottom]);
+  }
+
+  return { vertices, faces };
+}
+
 /** Return structural and geometric diagnostics without mutating the mesh. */
 export function validateMesh(mesh, epsilon = 1e-10) {
   const vertices = Array.isArray(mesh?.vertices) ? mesh.vertices : [];
