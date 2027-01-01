@@ -34,8 +34,9 @@ export function renderDetailedPreview(parts,title,getMesh,transformPoint){
   const panel=(view,index)=>{
     const col=index%2,row=Math.floor(index/2),x0=margin+col*(pw+30),y0=margin+row*(ph+30);
     const projected=records.map(f=>({...f,p:f.points.map(view.project)}));
-    const all=worldPoints.map(view.project),minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x));
-    const minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y));
+    const all=worldPoints.map(view.project);
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const point of all){minX=Math.min(minX,point.x);maxX=Math.max(maxX,point.x);minY=Math.min(minY,point.y);maxY=Math.max(maxY,point.y);}
     const spanX=Math.max(0.001,maxX-minX),spanY=Math.max(0.001,maxY-minY);
     const scale=Math.min((pw-100)/spanX,(ph-145)/spanY),ox=x0+pw/2-(minX+maxX)*scale/2,oy=y0+ph/2+20-(minY+maxY)*scale/2;
     const chosen=projected.sort((a,b)=>a.p.reduce((s,p)=>s+p.d,0)-b.p.reduce((s,p)=>s+p.d,0));
