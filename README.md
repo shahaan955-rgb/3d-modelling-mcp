@@ -66,7 +66,7 @@ Every built model returns:
 - **OBJ + MTL** — broad compatibility; keep the files together.
 - **SVG** — high-resolution multi-angle geometry preview.
 
-Downloads and stored model IDs expire after one hour or when the service restarts. The service keeps a small rolling cache to control memory use.
+Downloads and stored model IDs expire after one hour or when the service restarts. The service retains the two most recent models to bound memory use; generating additional models can evict the oldest cached model.
 
 ## Current limits
 
@@ -83,8 +83,11 @@ Requires Node.js 20 or newer.
 ```bash
 npm install
 npm test
+npm run benchmark:laptop
 npm start
 ```
+
+The laptop benchmark reports real preset, geometry/validation, GLB/STL export and four-angle preview timings, plus mesh counts and memory delta. GitHub Actions runs it alongside the test suite.
 
 The server listens on port 3000 by default (or the `PORT` environment variable).
 
