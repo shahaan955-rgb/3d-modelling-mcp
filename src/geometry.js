@@ -106,6 +106,93 @@ export function roundedBoxMesh(width = 1, height = 1, depth = 1, radius = 0.04, 
  * UV sphere without duplicated pole vertices or zero-area pole triangles.
  * Faces use outward winding and share the seam vertices.
  */
+
+/**
+ * Extrude a simple 2D polygon outline symmetrically along Z.
+ * Concave outlines are triangulated with ear clipping; the returned solid is
+ * closed and uses shared vertices on every side/cap edge.
+ */
+export function extrudePolygonMesh(outline, depth = 1) {
+  if (!Array.isArray(outline) || outline.length < 3 || outline.length > 128) {
+    throw new Error("Extrusion outline must contain between 3 and 128 points.");
+  }
+  const height = Number(depth);
+  if (!Number.isFinite(height) || height <= 0) {
+    throw new Error("Extrusion depth must be finite and positive.");
+  }
+  const points = outline.map(point => {
+    if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) {
+      throw new Error("Extrusion outline points must be finite [x,y] pairs.");
+    }
+    return [Number(point[0]), Number(point[1])];
+  });
+  for (let i = 0; i < points.length; i++) {
+    const next = points[(i + 1) % points.length];
+    if (Math.hypot(points[i][0] - next[0], points[i][1] - next[1]) < 1e-9) {
+      throw new Error("Extrusion outline cannot contain zero-length edges.");
+    }
+  }
+
+  const signedArea = points.reduce((sum, point, i) => {
+    const next = points[(i + 1) % points.length];
+    return sum + point[0] * next[1] - next[0] * point[1];
+  }, 0) / 2;
+  if (Math.abs(signedArea) < 1e-9) throw new Error("Extrusion outline area is too small.");
+  const polygon = signedArea > 0 ? points : [...points].reverse();
+  const cross2 = (a, b, c) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const inTriangle = (point, a, b, c) => {
+    const ab = cross2(a, b, point), bc = cross2(b, c, point), ca = cross2(c, a, point);
+    return ab >= -1e-9 && bc >= -1e-9 && ca >= -1e-9;
+  };
+  const remaining = polygon.map((_, index) => index);
+  const triangles = [];
+  let guard = polygon.length * polygon.length;
+  while (remaining.length > 3 && guard-- > 0) {
+    let clipped = false;
+    for (let cursor = 0; cursor < remaining.length; cursor++) {
+      const prev = remaining[(cursor - 1 + remaining.length) % remaining.length];
+      const curr = remaining[cursor];
+      const next = remaining[(cursor + 1) % remaining.length];
+      const a = polygon[prev], b = polygon[curr], c = polygon[next];
+      if (cross2(a, b, c) <= 1e-9) continue;
+      let containsOther = false;
+      for (const candidate of remaining) {
+        if (candidate === prev || candidate === curr || candidate === next) continue;
+        if (inTriangle(polygon[candidate], a, b, c)) {
+          containsOther = true;
+          break;
+        }
+      }
+      if (containsOther) continue;
+      triangles.push([prev, curr, next]);
+      remaining.splice(cursor, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) throw new Error("Extrusion outline must be a simple, non-self-intersecting polygon.");
+  }
+  if (remaining.length !== 3) throw new Error("Could not triangulate extrusion outline.");
+  triangles.push([...remaining]);
+
+  const half = height / 2;
+  const vertices = [
+    ...polygon.map(([x, y]) => [x, y, -half]),
+    ...polygon.map(([x, y]) => [x, y, half])
+  ];
+  const count = polygon.length;
+  const faces = [];
+  for (const [a, b, c] of triangles) {
+    faces.push([c + 1, b + 1, a + 1]);
+    faces.push([a + count + 1, b + count + 1, c + count + 1]);
+  }
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    faces.push([i + 1, next + 1, next + count + 1, i + count + 1]);
+  }
+  return { vertices, faces };
+}
+
 export function uvSphereMesh(radius = 0.5, segments = 32, rings = 16) {
   const r = Number(radius);
   if (!Number.isFinite(r) || r <= 0) throw new Error("Sphere radius must be finite and positive.");
