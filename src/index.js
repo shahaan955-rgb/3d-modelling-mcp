@@ -225,18 +225,17 @@ function makeMcpServer() {
 
   server.tool("get_ai_modeling_guide","Return the MORPHIX workflow and detailed modelling standards for AI agents before they generate an asset.",{},async()=>({
     content:[{type:"text",text:[
-      "MORPHIX AI MODELLING PLAYBOOK",
-      "1. Understand the brief: identify object category, intended use, style, camera view, proportions, primary materials and must-have details. Do not invent hidden details when unspecified.",
-      "2. Plan before building: define overall dimensions and axes; establish a clear silhouette; split the asset into named components; plan each part position, rotation, scale, primitive, colour and resolution.",
-      "3. Build in layers: primary silhouette first, secondary structures second, functional details third, accents last. Keep symmetry deliberate. Avoid floating parts, intersections, duplicates and inconsistent scale.",
-      "4. Geometry choices: cubes for hard-surface blocks, cylinders for shafts and wheels, toruses for rings, spheres or ico_spheres for rounded forms, cones for tapered forms and planes for flat panels. Use higher segments/rings on prominent curves.",
-      "5. Detail strategy: add purposeful seams, panel breaks, buttons, vents, handles, hinges, trim and layered surfaces where appropriate. Avoid random decoration.",
-      "6. Materials: use coherent per-part colours and functional names. OBJ/MTL currently carries basic diffuse colour and simple specular values; it does not yet provide physically based metallic/roughness maps, texture maps, HDRI lighting or true reflections.",
-      "7. Quality budget: stay within 60 parts and 180,000 faces. Spend detail on hero components. Check proportions, symmetry, contact points, scale, naming and silhouette before building.",
-      "8. Validate and iterate: inspect the returned SVG preview and geometry counts. Revise the plan if the silhouette or proportions are wrong. SVG is a lightweight geometry preview, not a photorealistic render.",
-      "9. Deliver the OBJ and matching MTL together with the SVG preview, and clearly state any approximations.",
-      "Recommended sequence: get_ai_modeling_guide → list_model_types (if relevant) → create_model for a close preset or build_3d_scene for a custom design → inspect preview → revise.",
-      "Current limits: primitive-based procedural meshes, 60 parts, 180,000 faces, OBJ/MTL and temporary SVG previews. No native Blender runtime, sculpting, UVs, texture painting, rigging, animation, GLB, STL or BLEND export yet."
+      "MORPHIX AI-FIRST MODELLING PLAYBOOK",
+      "FAST WORKFLOW: understand the brief → choose a preset or create a named component plan → optionally analyze the plan → build once → inspect the SVG preview → refine only what needs improvement.",
+      "1. Plan proportions, silhouette, axes, main forms, secondary structures and purposeful details. Do not use random extra parts to imitate detail.",
+      "2. For a familiar object use create_model. For custom hard-surface objects use build_3d_scene with named parts. Available forms include cubes, spheres, cylinders, cones, toruses, planes, rotational lathe profiles and curved tube paths.",
+      "3. For organic surfaces use create_sculpted_model with base sphere, head, torso, blob, stone or cube. Send many brush strokes in one call to reduce round trips. Brushes: clay, draw, inflate, move, pull, smooth, flatten, crease and pinch.",
+      "4. Sculpt stroke fields: brush, center [x,y,z], radius, strength and optional direction [x,y,z]. Use local coordinates around the base mesh. Enable x/y/z symmetry for mirrored forms. Build volume with clay/draw, inflate silhouettes, smooth rough transitions, flatten planes, crease grooves and pinch narrow features.",
+      "5. Use tube paths for curved handles, horns, branches, cables, pipes and tentacles. Use lathe profiles for vases, bottles, knobs and rotationally symmetric shapes.",
+      "6. Use analyze_3d_scene for duplicate names, estimated mesh cost and basic plan warnings before a complex build. Keep the scene under 60 parts and 180,000 faces.",
+      "7. Every build returns a model_id. Use refine_3d_model for targeted move, rotate, scale, recolor, material, duplicate, mirror, delete or sculpt operations. Each refinement creates a new version; keep the previous version until the new preview is checked.",
+      "8. Prefer GLB for modern scene interchange, STL for triangle-mesh and 3D-print workflows, and OBJ+MTL for compatibility. Inspect the SVG preview and dimensions/counts before delivery.",
+      "MORPHIX is a procedural geometry and vertex-sculpt engine, not an LLM, neural text-to-3D model, Blender runtime or interactive touch-screen viewport. The connected AI translates the user's prompt into tool calls. Full voxel remeshing, dynamic topology, UV painting, rigging, animation and photorealistic PBR rendering are not implemented yet."
     ].join("\n")}]
   }));
   server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
@@ -257,7 +256,7 @@ function makeMcpServer() {
       return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
     }
   });
-  server.tool("create_3d_primitive","Create one detailed primitive mesh and return downloadable OBJ and MTL files.",{
+  server.tool("create_3d_primitive","Create one detailed primitive or curved lathe/tube mesh and return GLB, STL, OBJ/MTL and preview.",{
     primitive:partSchema.shape.primitive,
     name:z.string().max(48).optional(),
     size:z.number().positive().max(1000).optional(),
@@ -265,13 +264,16 @@ function makeMcpServer() {
     height:z.number().positive().max(1000).optional(),
     segments:z.number().int().min(8).max(96).default(32),
     rings:z.number().int().min(4).max(64).default(20),
-    color:z.string().optional()
+    color:z.string().optional(),
+    path:partSchema.shape.path,
+    profile:partSchema.shape.profile,
+    tube_radius:partSchema.shape.tube_radius
   },async(args)=>{
     const result=buildScene(args.name||args.primitive,[{...args,position:[0,0,0]}]);
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
     return {content:[{type:"text",text:"Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nOBJ: "+base+".obj\nMaterials: "+base+".mtl\nPreview: "+base+".svg\nImport the OBJ and keep the MTL file beside it. The OBJ references the matching MTL filename."}]};
   });
-  server.tool("build_3d_scene","Build a complete multi-part 3D model in ONE call. For a detailed object, plan its silhouette and components, then create 5–40 named parts using cubes, spheres, ico_spheres, cylinders, cones, toruses and planes. Set each part's position, rotation in degrees, scale, colour and optional material settings (metallic, roughness, opacity, emissive). Use higher segments/rings for curved hero parts and lower values for small details. The server assembles all geometry into one OBJ and matching MTL material file. This is procedural mesh construction, not a neural text-to-3D model or a Blender runtime.",{
+  server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
     parts:z.array(partSchema).min(1).max(60)
   },async({name,parts})=>{
@@ -280,9 +282,106 @@ function makeMcpServer() {
       return {content:[{type:"text",text:"Successfully built "+name+".\nParts: "+result.stats.parts+"\nVertices: "+result.stats.vertices+"\nFaces: "+result.stats.faces+"\n\nDownload OBJ: "+base+".obj\nDownload materials: "+base+".mtl\nPreview: "+base+".svg\n\nImport the OBJ into your 3D editor and keep the MTL file in the same folder. Colours and basic specular, roughness-derived shininess, opacity and emissive hints are written to MTL; support varies by OBJ importer and this is not a full PBR pipeline. Model links expire after one hour or when the service restarts.\n\nModel construction summary: "+parts.map((p,i)=>(i+1)+". "+(p.name||p.primitive)+" ("+p.primitive+", position "+JSON.stringify(p.position||[0,0,0])+")").join("; ")}]};
     }catch(error){return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]}};
   });
+
+  const sculptStrokeSchema=z.object({
+    brush:z.enum(["clay","draw","inflate","move","pull","smooth","flatten","crease","pinch"]),
+    center:z.array(z.number()).length(3).default([0,0,0]),
+    direction:z.array(z.number()).length(3).optional(),
+    radius:z.number().positive().max(5).default(0.35),
+    strength:z.number().min(-1.5).max(1.5).default(0.2)
+  });
+  server.tool("create_sculpted_model","Create and sculpt an organic triangle mesh using clay-style brushes in one AI call. Returns GLB, STL, OBJ/MTL, preview and a model_id for later refinement.",{
+    name:z.string().min(1).max(80).default("AI_Sculpt"),
+    base:z.enum(["sphere","head","torso","blob","stone","cube"]).default("sphere"),
+    detail:z.enum(["low","medium","high"]).default("medium"),
+    color:z.string().default("#9aa4b2"),
+    symmetry:z.enum(["none","x","y","z"]).default("x"),
+    material:z.object({metallic:z.number().min(0).max(1).optional(),roughness:z.number().min(0.02).max(1).optional(),opacity:z.number().min(0.05).max(1).optional(),emissive:z.string().optional()}).optional(),
+    strokes:z.array(sculptStrokeSchema).max(120).default([])
+  },async(args)=>{
+    try{
+      const baseMesh=createSculptMesh(args.base,args.detail);
+      const sculpted=sculptMesh(baseMesh,args.strokes,args.symmetry);
+      const part={name:"sculpted_surface",primitive:"ico_sphere",subdivisions:args.detail==="low"?2:args.detail==="high"?4:3,position:[0,0,0],scale:[1,1,1],color:args.color,material:args.material,mesh:sculpted};
+      const result=buildScene(args.name,[part]),id=storeModel(result),url=publicBaseUrl()+"/models/"+id;
+      const quality=meshQuality(sculpted);
+      return {content:[{type:"text",text:"Created sculpted model: "+args.name+"\nBase: "+args.base+" | Detail: "+args.detail+" | Symmetry: "+args.symmetry+"\nBrush strokes: "+args.strokes.length+"\nVertices: "+quality.vertices+" | Faces: "+quality.faces+"\n\nModel ID for refinements: "+id+"\nGLB: "+url+".glb\nSTL: "+url+".stl\nOBJ: "+url+".obj\nMTL: "+url+".mtl\nGeometry preview: "+url+".svg\n\nThis is a deformed triangle mesh. Review the preview before adding more strokes; refine_3d_model can continue from this model ID."}]};
+    }catch(error){return {isError:true,content:[{type:"text",text:"Sculpt generation failed: "+error.message}]};}
+  });
+  server.tool("analyze_3d_scene","Review an AI-generated component plan before building. Reports duplicate names, estimated mesh cost and basic resolution warnings.",{
+    parts:z.array(partSchema).min(1).max(60)
+  },async({parts})=>{
+    try{
+      const names=new Set(),duplicates=[],warnings=[];let vertices=0,faces=0,curvedLow=0;
+      for(const p of parts){
+        const name=p.name||p.primitive;if(names.has(name))duplicates.push(name);names.add(name);
+        const m=makePartMesh(p);vertices+=m.vertices.length;faces+=m.faces.length;
+        if(["sphere","ico_sphere","cylinder","cone","torus","lathe","tube"].includes(p.primitive)&&(p.segments??32)<24)curvedLow++;
+      }
+      if(duplicates.length)warnings.push("Duplicate part names: "+Array.from(new Set(duplicates)).join(", ")+". Give parts unique names for reliable refinement.");
+      if(parts.length<4)warnings.push("Fewer than four parts: complex objects may need separate primary, secondary and functional components.");
+      if(faces>140000)warnings.push("Estimated face count is close to the 180,000-face limit. Reduce segments or low-value details.");
+      if(curvedLow)warnings.push(curvedLow+" curved part(s) have fewer than 24 segments. Increase resolution on prominent curves.");
+      if(!warnings.length)warnings.push("No obvious plan-level issues found. Inspect the geometry preview after building.");
+      return {content:[{type:"text",text:"MORPHIX SCENE PLAN REVIEW\nParts: "+parts.length+"\nEstimated vertices: "+vertices+"\nEstimated faces: "+faces+"\nWarnings:\n- "+warnings.join("\n- ")+"\n\nThese are structural checks, not a visual collision or realism guarantee."}]};
+    }catch(error){return {isError:true,content:[{type:"text",text:"Scene analysis failed: "+error.message}]};}
+  });
+  const refinementOperation=z.object({
+    op:z.enum(["move","rotate","scale","recolor","material","duplicate","mirror","delete","sculpt"]),
+    part:z.string().min(1).max(48),
+    vector:z.array(z.number()).length(3).optional(),
+    value:z.string().optional(),
+    axis:z.enum(["x","y","z","none"]).optional(),
+    new_name:z.string().max(48).optional(),
+    material:z.object({metallic:z.number().min(0).max(1).optional(),roughness:z.number().min(0.02).max(1).optional(),opacity:z.number().min(0.05).max(1).optional(),emissive:z.string().optional()}).optional(),
+    strokes:z.array(sculptStrokeSchema).max(120).optional()
+  });
+  server.tool("refine_3d_model","Apply targeted changes to an earlier MORPHIX model without rebuilding the entire object. Each refinement creates a new version and returns GLB/STL/OBJ/MTL and preview links.",{
+    model_id:z.string().uuid(),
+    operations:z.array(refinementOperation).min(1).max(100)
+  },async({model_id,operations})=>{
+    try{
+      const original=generatedModels.get(model_id);
+      if(!original||Date.now()-original.createdAt>MODEL_TTL_MS)return {isError:true,content:[{type:"text",text:"Model ID not found or expired. Generate the model again and use its returned model_id."}]};
+      const parts=structuredClone(original.parts||[]);
+      for(const operation of operations){
+        const index=parts.findIndex(p=>p.name===operation.part);
+        if(index<0)throw new Error("Part not found: "+operation.part);
+        const selected=parts[index],axis=operation.axis||"x",axisIndex=axis==="x"?0:axis==="y"?1:2;
+        if(["move","rotate","scale"].includes(operation.op)){
+          if(!operation.vector)throw new Error(operation.op+" requires vector [x,y,z].");
+          const key=operation.op==="move"?"position":operation.op==="rotate"?"rotation":"scale";
+          const current=vec3(selected[key],operation.op==="scale"?[1,1,1]:[0,0,0]);
+          selected[key]=operation.op==="scale"?current.map((v,i)=>clamp(v*operation.vector[i],0.001,1000)):current.map((v,i)=>v+operation.vector[i]);
+        }else if(operation.op==="recolor"){
+          if(!operation.value||!/^#[0-9a-fA-F]{6}$/.test(operation.value))throw new Error("recolor requires a hex value such as #8ab4f8.");
+          selected.color=operation.value;
+        }else if(operation.op==="material"){
+          selected.material={...(selected.material||{}),...(operation.material||{})};
+        }else if(operation.op==="duplicate"){
+          const copy=structuredClone(selected);copy.name=operation.new_name||selected.name+"_copy";
+          const offset=operation.vector||[0.25,0,0],position=vec3(copy.position,[0,0,0]);copy.position=position.map((v,i)=>v+offset[i]);parts.push(copy);
+        }else if(operation.op==="mirror"){
+          const copy=structuredClone(selected),source=selected.mesh||makePartMesh(selected);
+          copy.mesh={vertices:source.vertices.map(v=>{const q=[...v];q[axisIndex]*=-1;return q;}),faces:source.faces.map(face=>[...face].reverse())};
+          copy.name=operation.new_name||selected.name+"_mirror";
+          const position=vec3(copy.position,[0,0,0]);position[axisIndex]*=-1;copy.position=position;parts.push(copy);
+        }else if(operation.op==="delete"){
+          parts.splice(index,1);
+        }else if(operation.op==="sculpt"){
+          if(!operation.strokes?.length)throw new Error("sculpt requires at least one stroke.");
+          selected.mesh=sculptMesh(selected.mesh||makePartMesh(selected),operation.strokes,axis);
+        }
+        if(parts.length>60)throw new Error("Refinement exceeds the 60-part limit.");
+      }
+      if(!parts.length)throw new Error("A model must retain at least one part.");
+      const result=buildScene((original.name||"MORPHIX_Model")+"_refined",parts),id=storeModel(result),url=publicBaseUrl()+"/models/"+id;
+      return {content:[{type:"text",text:"Refined model created. Operations: "+operations.length+"\nParts: "+result.stats.parts+" | Vertices: "+result.stats.vertices+" | Faces: "+result.stats.faces+"\nNew model ID: "+id+"\n\nGLB: "+url+".glb\nSTL: "+url+".stl\nOBJ: "+url+".obj\nMTL: "+url+".mtl\nPreview: "+url+".svg\n\nThe previous version is unchanged. Use this new model_id for the next refinement."}]};
+    }catch(error){return {isError:true,content:[{type:"text",text:"Model refinement failed: "+error.message}]};}
+  });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.2.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","list_model_types","get_ai_modeling_guide"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.3.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg)$/i);
   if(!match)return res.status(404).send("Model not found");
