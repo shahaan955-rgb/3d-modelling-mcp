@@ -4,7 +4,7 @@ import { createPresetParts, MODEL_TYPES } from "../src/model-library.js";
 
 test("preset catalogue contains a useful range of object types", () => {
   assert.ok(MODEL_TYPES.length >= 20);
-  for (const required of ["laptop","car","sports_car","chair","house","monster","robot"]) {
+  for (const required of ["laptop","car","sports_car","chair","house","air_cooler","water_cooler","refrigerator","washing_machine","smartphone","monster","robot"]) {
     assert.ok(MODEL_TYPES.includes(required), "missing preset: "+required);
   }
 });
@@ -66,4 +66,38 @@ test("smartphone and monitor presets use reusable bevelled product geometry",()=
     assert.ok(phoneNames.has(name),"missing phone assembly: "+name);
   for(const name of ["monitor_rear_chassis","front_bezel","wide_gamut_display_glass","monitor_stand_neck","rear_vent_strip"])
     assert.ok(monitorNames.has(name),"missing monitor assembly: "+name);
+});
+
+test("AI-first house preset contains architectural assemblies",()=>{
+  const parts=createPresetParts("house","high");
+  const names=new Set(parts.map(part=>part.name));
+  assert.ok(parts.length>=70 && parts.length<=180);
+  for(const name of [
+    "reinforced_foundation","front_left_wall","rear_wall","entrance_door",
+    "front_window_glass_-0_91","pitched_roof_panel_-1","roof_ridge_cap",
+    "brick_chimney","porch_canopy"
+  ]) assert.ok(names.has(name),"missing architectural component: "+name);
+});
+
+test("AI-first appliance presets contain their defining assemblies",()=>{
+  const cooler=createPresetParts("air_cooler","high");
+  const water=createPresetParts("water_cooler","high");
+  const fridge=createPresetParts("refrigerator","high");
+  const washer=createPresetParts("washing_machine","high");
+  for(const list of [cooler,water,fridge,washer]) {
+    assert.ok(list.length>=15 && list.length<=180);
+    assert.equal(new Set(list.map(part=>part.name)).size,list.length);
+  }
+  const coolerNames=new Set(cooler.map(part=>part.name));
+  for(const name of ["evaporative_honeycomb_pad","fan_rotor_hub","fan_blade_0","air_direction_louver_0","lower_water_reservoir","digital_control_display","swivel_caster_-0_64_-0_38"])
+    assert.ok(coolerNames.has(name),"missing air cooler component: "+name);
+  const waterNames=new Set(water.map(part=>part.name));
+  for(const name of ["water_bottle","water_tap_-0_2","water_tap_0_2","drip_tray_frame","lower_storage_door"])
+    assert.ok(waterNames.has(name),"missing water cooler component: "+name);
+  const fridgeNames=new Set(fridge.map(part=>part.name));
+  for(const name of ["upper_fresh_food_door","lower_freezer_door","door_vertical_handle_-0_59","interior_shelf_-0_2"])
+    assert.ok(fridgeNames.has(name),"missing refrigerator component: "+name);
+  const washerNames=new Set(washer.map(part=>part.name));
+  for(const name of ["washer_outer_cabinet","washer_door_outer_ring","washer_door_glass","washer_inner_drum","detergent_drawer"])
+    assert.ok(washerNames.has(name),"missing washing machine component: "+name);
 });
