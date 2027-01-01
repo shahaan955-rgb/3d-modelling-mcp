@@ -1,3 +1,5 @@
+import { createPremiumLaptopParts } from "./product-library.js";
+
 const C = {
   dark: "#202733", black: "#111827", silver: "#aeb8c4", white: "#e8edf2",
   blue: "#3978c8", lightBlue: "#83c5f4", red: "#c63b3b", orange: "#e58b35",
@@ -16,19 +18,7 @@ const cone = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cone",n,pos,scale,color,{rotation,...extra});
 
 function laptop(p,d) {
-  const keyRows=d==="low"?3:d==="high"?5:4, cols=d==="low"?7:9;
-  box(p,"lower_chassis",[0,0,0],[2.5,.16,1.65],C.silver);
-  box(p,"keyboard_deck",[0,.09,-.18],[2.12,.025,.82],C.dark);
-  box(p,"trackpad",[0,.105,.73],[.72,.025,.42],C.gray);
-  box(p,"screen_back",[0,1.05,-.72],[2.5,1.78,.13],C.silver);
-  box(p,"display_glass",[0,1.05,-.645],[2.28,1.55,.018],C.black);
-  box(p,"screen_content",[0,1.05,-.63],[2.12,1.4,.012],C.blue);
-  sphere(p,"webcam",[0,1.91,-.62],[.035,.035,.02],C.black);
-  for(let r=0;r<keyRows;r++) for(let c=0;c<cols;c++)
-    box(p,"key_"+(r+1)+"_"+(c+1),[-.88+c*(1.76/(cols-1)),.13,-.47+r*.15],[.135,.045,.105],r===keyRows-1&&c===Math.floor(cols/2)?C.blue:C.gray);
-  for(const x of [-1.05,1.05]) box(p,"speaker_grille",[x,.12,.05],[.12,.025,.55],C.gray);
-  for(const x of [-.82,.82]) cyl(p,"hinge",[x,.18,-.72],[.16,.09,.09],C.dark,[90,0,0]);
-  for(let i=0;i<3;i++) box(p,"side_port_"+i,[-1.255,.015,-.45+i*.22],[.015,.055,.12],C.black);
+  p.push(...createPremiumLaptopParts(d));
 }
 function car(p,d,sport=false) {
   const body=sport?C.red:C.blue;
