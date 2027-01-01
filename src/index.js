@@ -227,7 +227,7 @@ function modelContent(text,result,id) {
 }
 function makeMcpServer() {
   const base=publicBaseUrl();
-  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.3.0",description:"AI-first procedural 3D modelling and sculpting engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
+  const server=new McpServer({name:"MORPHIX — AI 3D Model Engine",title:"MORPHIX — AI 3D Model Engine",version:"1.4.0",description:"AI-first procedural 3D modelling and sculpting engine for detailed multi-part assets, scene planning and mesh exports.",websiteUrl:base,icons:[{src:base+"/morphix.svg",mimeType:"image/svg+xml",sizes:["any"],theme:"dark"}]});
   server.tool("get_model_preview","Return a detailed four-angle image preview and touch-friendly interactive 3D viewer for any generated MORPHIX model. Call this after creating or refining an asset so the AI can inspect the whole model, not a primitive thumbnail.",{
     model_id:z.string().uuid()
   },async({model_id})=>{
@@ -257,7 +257,7 @@ function makeMcpServer() {
   server.tool("list_model_types","List all built-in procedural model presets grouped by practical use.",{},async()=>({
     content:[{type:"text",text:"Available model types: "+MODEL_TYPES.join(", ")+". Use create_model with a model_type and detail level. Presets create actual multi-part geometry; use build_3d_scene for custom assemblies."}]
   }));
-  server.tool("create_model","Create the full requested object from a multi-component preset, not a single primitive. Supports laptops, cars, sports cars, chairs, tables, mugs, bottles, houses, trees, flowers, robots, monsters, phones, monitors, keyboards, mice, headphones, lamps, sofas, beds, bookshelves, rockets, airplanes and bicycles. Returns complete geometry, detailed inline four-angle preview and all model exports.",{
+  server.tool("create_model","Create the full requested object from a multi-component preset, not a single primitive. The laptop preset is a premium product assembly with a rounded unibody, separate glass display and bezel, detailed keyboard keycap array, trackpad, stereo speaker slots, ports, hinges, vents, feet, camera and precision accents. Other presets cover cars, sports cars, chairs, tables, mugs, bottles, houses, trees, flowers, robots, monsters, phones, monitors, keyboards, mice, headphones, lamps, sofas, beds, bookshelves, rockets, airplanes and bicycles. Returns complete geometry, detailed inline four-angle preview and all model exports.",{
     model_type:z.string().min(2).max(40),
     detail:z.enum(["low","medium","high"]).default("medium"),
     name:z.string().max(80).optional()
@@ -397,7 +397,7 @@ function makeMcpServer() {
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.3.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.4.0",logo:publicBaseUrl()+"/morphix.svg",tools:["build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg|stl|glb)$/i);
   if(!match)return res.status(404).send("Model not found");
@@ -470,4 +470,4 @@ app.all("/mcp",async(req,res)=>{
   catch(error){console.error("MCP request failed:",error);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.3.0 listening on "+port));
+app.listen(port,"0.0.0.0",()=>console.log("MORPHIX v1.4.0 listening on "+port));
