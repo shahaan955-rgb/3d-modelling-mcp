@@ -230,7 +230,7 @@ app.get("/models/:file", (req,res)=>{
   if(!item||Date.now()-item.createdAt>MODEL_TTL_MS){generatedModels.delete(match[1]);return res.status(404).send("Model link expired. Generate the model again.");}
   const ext=match[2].toLowerCase();
   res.setHeader("Content-Type",ext==="svg"?"image/svg+xml; charset=utf-8":"text/plain; charset=utf-8");
-  res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
+  if(ext!=="svg") res.setHeader("Content-Disposition",'attachment; filename="model.'+ext+'"');
   res.setHeader("Cache-Control","no-store");
   return res.send((ext==="obj"?item.objText:ext==="mtl"?item.mtlText:item.previewSvg).replace("MODEL_MATERIALS.mtl",match[1]+".mtl"));
 });
@@ -241,4 +241,4 @@ app.all("/mcp",async(req,res)=>{
   catch(error){console.error("MCP request failed:",error);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("3d-modelling-mcp v1.0.0 listening on "+port));
+app.listen(port,"0.0.0.0",()=>console.log("3d-modelling-mcp v1.1.0 listening on "+port));
