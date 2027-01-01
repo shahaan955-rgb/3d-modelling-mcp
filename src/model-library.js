@@ -230,18 +230,46 @@ function monster(p) {
   cone(p,"right_horn",[.48,3.12,0],[.18,.55,.18],C.yellow,[0,0,18]);
 }
 function smartphone(p) {
-  box(p,"phone_body",[0,.1,0],[.85,.12,1.65],C.dark);
-  box(p,"glass_screen",[0,.17,0],[.75,.025,1.48],C.black);
-  box(p,"screen_ui",[0,.19,0],[.68,.012,1.3],C.blue);
-  sphere(p,"camera",[0,.19,-.75],[.045,.025,.045],C.black);
-  box(p,"home_bar",[0,.205,.68],[.22,.015,.025],C.white);
-  for(const z of [-.3,0,.3]) box(p,"side_button",[.44,.1,z],[.04,.07,.13],C.gray);
+  roundedBox(p,"rounded_unibody_frame",[0,0.1,0],[0.88,0.13,1.72],C.dark,0.12,5,{material:{metallic:0.68,roughness:0.24}});
+  roundedBox(p,"edge_to_edge_front_glass",[0,0.171,0],[0.824,0.022,1.66],"#080d14",0.105,5,{material:{metallic:0.04,roughness:0.08}});
+  roundedBox(p,"active_display_surface",[0,0.184,0],[0.79,0.009,1.61],"#183c62",0.095,5,{material:{metallic:0.02,roughness:0.16}});
+  roundedBox(p,"status_island",[0,0.19,-0.68],[0.31,0.008,0.105],"#05080d",0.05,4);
+  sphere(p,"front_camera_lens",[0.14,0.198,-0.68],[0.025,0.012,0.025],"#284d70");
+  sphere(p,"front_sensor",[0.075,0.197,-0.68],[0.012,0.01,0.012],"#536777");
+  roundedBox(p,"screen_wallpaper_panel",[-0.12,0.19,-0.02],[0.48,0.004,0.55],C.blue,0.09,4);
+  roundedBox(p,"screen_widget",[0.23,0.19,0.36],[0.27,0.004,0.4],"#2e5879",0.055,4);
+  roundedBox(p,"screen_dock",[0,0.19,0.68],[0.53,0.004,0.085],"#6f879f",0.035,4);
+  roundedBox(p,"rear_camera_island",[0.22,-0.0,-0.65],[0.36,0.035,0.42],"#202733",0.075,5);
+  for (const [i,x] of [-0.1,0.1].entries()) {
+    cyl(p,"rear_camera_ring_"+i,[0.22+x,-0.022,-0.75],[0.073,0.025,0.073],"#7f8995",[0,0,0],{segments:24,material:{metallic:0.82,roughness:0.2}});
+    sphere(p,"rear_camera_glass_"+i,[0.22+x,-0.039,-0.75],[0.047,0.012,0.047],"#101c2c");
+  }
+  sphere(p,"camera_flash",[0.22,-0.02,-0.55],[0.035,0.012,0.035],C.yellow);
+  roundedBox(p,"rear_brand_mark",[0,-0.0,0.25],[0.22,0.006,0.06],C.silver,0.025,3);
+  for(const z of [-0.35,0.05,0.42]) {
+    roundedBox(p,"left_control_"+z,[-0.45,0.1,z],[0.035,0.07,0.15],C.gray,0.012,3);
+  }
+  roundedBox(p,"right_power_key",[0.45,0.1,0.22],[0.035,0.07,0.24],C.gray,0.012,3);
+  roundedBox(p,"bottom_speaker_grille",[0,0.105,0.82],[0.26,0.012,0.028],C.gray,0.01,3);
+  roundedBox(p,"charging_port",[0,-0.0,0.88],[0.16,0.018,0.035],C.black,0.012,3);
 }
 function monitor(p) {
-  box(p,"monitor_frame",[0,1.5,0],[2.5,1.55,.14],C.dark);
-  box(p,"display",[0,1.5,.08],[2.28,1.32,.02],C.blue);
-  box(p,"stand_neck",[0,.55,0],[.22,.8,.22],C.gray);
-  box(p,"stand_base",[0,.12,.05],[1.1,.12,.65],C.dark);
+  roundedBox(p,"monitor_rear_chassis",[0,1.5,0],[2.58,1.62,0.17],C.dark,0.075,5,{material:{metallic:0.42,roughness:0.36}});
+  roundedBox(p,"front_bezel",[0,1.5,0.092],[2.48,1.52,0.025],C.black,0.045,5);
+  roundedBox(p,"wide_gamut_display_glass",[0,1.5,0.108],[2.38,1.42,0.012],C.blue,0.035,5,{material:{metallic:0.03,roughness:0.1}});
+  roundedBox(p,"screen_top_camera_bar",[0,2.205,0.117],[0.34,0.026,0.008],C.black,0.012,3);
+  sphere(p,"monitor_webcam",[0,2.205,0.125],[0.018,0.012,0.018],"#6287a1");
+  roundedBox(p,"screen_ui_sidebar",[-0.83,1.52,0.118],[0.28,1.12,0.006],"#1d3451",0.025,4);
+  roundedBox(p,"screen_ui_focus_panel",[0.06,1.62,0.118],[1.35,0.76,0.006],"#3c6d95",0.04,4);
+  roundedBox(p,"screen_ui_footer",[0.06,1.03,0.118],[1.35,0.14,0.006],"#273e57",0.025,4);
+  roundedBox(p,"monitor_status_led",[1.14,0.78,0.126],[0.035,0.025,0.006],C.lightBlue,0.008,3);
+  roundedBox(p,"monitor_control_button",[1.18,0.68,0.11],[0.055,0.035,0.035],C.gray,0.01,3);
+  roundedBox(p,"stand_neck",[0,0.54,-0.015],[0.23,0.86,0.18],C.gray,0.04,4,{material:{metallic:0.68,roughness:0.3}});
+  roundedBox(p,"stand_base",[0,0.095,0.12],[1.25,0.14,0.68],C.dark,0.06,5,{material:{metallic:0.55,roughness:0.32}});
+  roundedBox(p,"rear_vent_strip",[0,1.97,-0.091],[1.6,0.055,0.012],"#111820",0.018,3);
+  for(let i=0;i<9;i++)roundedBox(p,"rear_vent_slot_"+i,[-0.68+i*0.17,1.97,-0.101],[0.075,0.012,0.006],C.gray,0.004,2);
+  for(const x of [-0.95,0.95])roundedBox(p,"vesa_mount_"+x,[x,1.5,-0.1],[0.16,0.16,0.02],C.gray,0.025,3);
+  roundedBox(p,"monitor_io_panel",[0,0.38,-0.095],[0.52,0.13,0.025],C.black,0.025,3);
 }
 function keyboard(p,d) {
   box(p,"keyboard_base",[0,.08,0],[2.6,.16,1],C.dark);
