@@ -119,7 +119,8 @@ function makePartMesh(p) {
   const size=clamp(Number(p.size??1),0.001,1000), radius=clamp(Number(p.radius??0.5),0.001,500), height=clamp(Number(p.height??1),0.001,1000);
   switch(p.primitive){
     case "cube": return boxMesh(size);
-    case "extrude": return extrudePolygonMesh(p.outline, height);\n    case "rounded_box": return roundedBoxMesh(
+    case "extrude": return extrudePolygonMesh(p.outline, height);
+    case "rounded_box": return roundedBoxMesh(
       clamp(Number(p.width ?? size), 0.001, 1000),
       clamp(Number(p.height ?? height), 0.001, 1000),
       clamp(Number(p.depth ?? size), 0.001, 1000),
@@ -250,7 +251,8 @@ const partSchema=z.object({
   segments:z.number().int().min(8).max(96).optional(),
   rings:z.number().int().min(4).max(64).optional(),
   subdivisions:z.number().int().min(0).max(4).optional(),
-  profile:z.array(z.array(z.number()).length(2)).min(2).max(40).optional(),\n  outline:z.array(z.array(z.number()).length(2)).min(3).max(128).optional(),
+  profile:z.array(z.array(z.number()).length(2)).min(2).max(40).optional(),
+  outline:z.array(z.array(z.number()).length(2)).min(3).max(128).optional(),
   path:z.array(z.array(z.number()).length(3)).min(2).max(40).optional(),
   tube_radius:z.number().positive().max(100).optional()
 });
@@ -334,7 +336,7 @@ function makeMcpServer() {
       return {isError:true,content:[{type:"text",text:"Model generation failed: "+error.message}]};
     }
   });
-  server.tool("create_3d_primitive","Create one detailed primitive or curved lathe/tube mesh and return GLB, STL, OBJ/MTL and preview.",{
+  server.tool("create_3d_primitive","Create one detailed primitive, bevelled rounded box, polygon extrusion or curved lathe/tube mesh and return GLB, STL, OBJ/MTL and preview.",{
     primitive:partSchema.shape.primitive,
     name:z.string().max(48).optional(),
     size:z.number().positive().max(1000).optional(),
@@ -355,7 +357,7 @@ function makeMcpServer() {
     const id=storeModel(result),base=publicBaseUrl()+"/models/"+id;
     return {content:modelContent("Created "+args.primitive+". Geometry: "+result.stats.vertices+" vertices, "+result.stats.faces+" faces.\nModel ID: "+id+"\nInspect the full-model preview. Use GLB for scene interchange, STL for mesh workflows, or OBJ with its matching MTL.",result,id)};
   });
-  server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
+  server.tool("build_3d_scene","Build a complete multi-part AI-designed 3D model in one call. Use rounded boxes, polygon extrusions, cubes, spheres, cylinders, cones, toruses, planes, lathe profiles and curved tubes. Set named parts, transforms, colour, material and resolution. Returns GLB, STL, OBJ/MTL and a geometry preview. Use analyze_3d_scene to review a complex plan first; use refine_3d_model to revise the returned model ID. This is procedural geometry, not neural text-to-3D or a Blender runtime.",{
     name:z.string().min(1).max(80).default("AI_3D_Model"),
     parts:z.array(partSchema).min(1).max(MAX_PARTS)
   },async({name,parts})=>{
@@ -466,7 +468,7 @@ function makeMcpServer() {
   });
   return server;
 }
-app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.5.0",logo:publicBaseUrl()+"/morphix.svg",tools:["get_modeling_catalog","build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","validate_3d_model","get_model_preview","list_model_types","get_ai_modeling_guide"]}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"morphix",name:"MORPHIX",version:"1.5.0",logo:publicBaseUrl()+"/morphix.svg",tools:["get_modeling_catalog","build_3d_scene","create_3d_primitive","create_model","create_sculpted_model","refine_3d_model","analyze_3d_scene","validate_3d_model","get_model_preview","get_modeling_catalog","list_model_types","get_ai_modeling_guide"]}));
 app.get("/models/:file", (req,res)=>{
   const match=req.params.file.match(/^([0-9a-f-]{36})\.(obj|mtl|svg|stl|glb)$/i);
   if(!match)return res.status(404).send("Model not found");
