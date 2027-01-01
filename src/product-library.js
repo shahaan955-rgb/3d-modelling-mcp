@@ -135,7 +135,7 @@ export function createPremiumLaptopParts(detail="high"){
   for(const [name,pos,size] of ports)parts.push(roundedPart(name,pos,size,black,0.018,4,{metallic:0.38,roughness:0.32}));
   // Bottom ventilation slot bank and service hatch.
   const vents=[];
-  for(let row=0;row<3;row++)for(let col=0;col<high?19:13;col++){
+  for(let row=0;row<3;row++)for(let col=0;col<(high?19:13);col++){
     vents.push({center:[-0.82+col*0.091,0,-0.2+row*0.12],size:[0.052,0.006,0.026],radius:0.009});
   }
   parts.push(arrayPart("underside_thermal_vent_array",[0,-0.108,0],vents,"#34404f",2));
