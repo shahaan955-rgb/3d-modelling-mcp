@@ -119,3 +119,16 @@ test("AI natural-language asset routing resolves common object names and respect
   assert.equal(resolvePresetType("a custom castle with towers"),null);
   assert.equal(resolvePresetType("a custom castle","air_cooler"),"air_cooler");
 });
+
+test("architectural and appliance components carry semantic PBR material values",()=>{
+  const house=createPresetParts("house","high");
+  const cooler=createPresetParts("air_cooler","high");
+  const glass=house.find(part=>part.name==="front_window_glass_-0_91");
+  const door=house.find(part=>part.name==="entrance_door");
+  const fan=cooler.find(part=>part.name==="fan_rotor_hub");
+  const pad=cooler.find(part=>part.name==="evaporative_honeycomb_pad");
+  assert.ok(glass.material && Number.isFinite(glass.material.roughness));
+  assert.ok(door.material && Number.isFinite(door.material.roughness));
+  assert.ok(fan.material && fan.material.metallic>0.4);
+  assert.ok(pad.material && Number.isFinite(pad.material.metallic));
+});
