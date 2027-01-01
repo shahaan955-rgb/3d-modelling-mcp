@@ -13,14 +13,41 @@ for (const type of MODEL_TYPES) {
   test("creates valid non-empty geometry parts for "+type, () => {
     for (const detail of ["low","medium","high"]) {
       const parts=createPresetParts(type,detail);
-      assert.ok(parts.length>0 && parts.length<=60, type+" exceeds component limit at "+detail);
+      assert.ok(parts.length>0 && parts.length<=180, type+" exceeds component limit at "+detail);
       for (const p of parts) {
-      assert.ok(["cube","sphere","ico_sphere","cylinder","cone","torus","plane"].includes(p.primitive));
-      assert.equal(p.position.length,3);
-      assert.equal(p.scale.length,3);
-      assert.ok(p.scale.every(n=>Number.isFinite(n)&&n>0));
+        assert.ok(["cube","rounded_box","sphere","ico_sphere","cylinder","cone","torus","plane"].includes(p.primitive));
+        assert.equal(p.position.length,3);
+        assert.equal(p.scale.length,3);
+        assert.ok(p.scale.every(n=>Number.isFinite(n)&&n>0));
         assert.match(p.color,/^#[0-9a-fA-F]{6}$/);
       }
     }
   });
 }
+
+test("high-detail laptop has individual keycaps and functional-looking assemblies",()=>{
+  const parts=createPresetParts("laptop","high",{style:"gaming",screen_angle:118});
+  const names=new Set(parts.map(part=>part.name));
+  assert.ok(parts.length>100 && parts.length<=180);
+  assert.ok(parts.filter(part=>part.name.startsWith("keycap_")).length>=65);
+  assert.ok(parts.filter(part=>part.name.startsWith("key_legend_")).length>=20);
+  for(const name of [
+    "unibody_aluminium_chassis","precision_glass_touchpad","display_aluminium_lid",
+    "display_front_bezel","edge_to_edge_display_glass","hinge_barrel_-0.78",
+    "rear_exhaust_grille","power_fingerprint_key","left_io_port_0","right_io_port_0"
+  ]) assert.ok(names.has(name),"missing laptop assembly: "+name);
+  assert.ok(parts.every(part=>part.primitive==="rounded_box"||part.primitive==="cylinder"||part.primitive==="sphere"));
+  assert.equal(parts.find(part=>part.name==="unibody_aluminium_chassis").color,"#343b49");
+});
+
+test("laptop design style and lid angle affect generated model parameters",()=>{
+  const silver=createPresetParts("laptop","medium",{style:"ultrabook",screen_angle:100});
+  const gaming=createPresetParts("laptop","medium",{style:"gaming",screen_angle:125});
+  const silverBody=silver.find(part=>part.name==="unibody_aluminium_chassis");
+  const gamingBody=gaming.find(part=>part.name==="unibody_aluminium_chassis");
+  const silverScreen=silver.find(part=>part.name==="display_front_bezel");
+  const gamingScreen=gaming.find(part=>part.name==="display_front_bezel");
+  assert.notEqual(silverBody.color,gamingBody.color);
+  assert.notDeepEqual(silverScreen.position,gamingScreen.position);
+  assert.notDeepEqual(silverScreen.rotation,gamingScreen.rotation);
+});
