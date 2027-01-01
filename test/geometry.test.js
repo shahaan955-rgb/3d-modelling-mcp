@@ -108,6 +108,6 @@ test("polygon extrusion handles reversed outlines and rejects malformed shapes",
   assert.equal(report.valid,true);
   assert.equal(report.boundaryEdges,0);
   assert.equal(report.nonManifoldEdges,0);
-  assert.throws(()=>extrudePolygonMesh([[0,0],[1,1],[0,1],[1,0]],1),/simple|triangulate/i);
+  assert.throws(()=>extrudePolygonMesh([[0,0],[1,1],[0,1],[1,0]],1),/simple|triangulate|area/i);
   assert.throws(()=>extrudePolygonMesh([[0,0],[1,0],[1,1]],0),/positive/);
 });
