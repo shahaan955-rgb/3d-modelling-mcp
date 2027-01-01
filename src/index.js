@@ -7,7 +7,7 @@ import { createPresetParts, MODEL_TYPES } from "./model-library.js";
 import { createSculptMesh, sculptMesh, meshQuality } from "./ai-mesh.js";
 import { buildStlText, buildGlbBuffer } from "./mesh-exports.js";
 import { renderDetailedPreview } from "./preview.js";
-import { roundedBoxMesh, validateMesh } from "./geometry.js";
+import { roundedBoxMesh, uvSphereMesh, validateMesh } from "./geometry.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -41,12 +41,7 @@ function boxMesh(size) {
   [[1,4,3,2],[5,6,7,8],[1,2,6,5],[2,3,7,6],[3,4,8,7],[4,1,5,8]].forEach(f=>addF(m,...f));
   return m;
 }
-function uvSphere(radius, segments, rings) {
-  const m=mesh();
-  for(let y=0;y<=rings;y++){const phi=Math.PI*y/rings;for(let x=0;x<=segments;x++){const t=2*Math.PI*x/segments;addV(m,[radius*Math.sin(phi)*Math.cos(t),radius*Math.cos(phi),radius*Math.sin(phi)*Math.sin(t)]);}}
-  for(let y=0;y<rings;y++)for(let x=0;x<segments;x++){const a=y*(segments+1)+x+1,b=a+segments+1;addF(m,a,b,a+1);addF(m,a+1,b,b+1);}
-  return m;
-}
+function uvSphere(radius, segments, rings) { return uvSphereMesh(radius, segments, rings); }
 function cylinder(radius,height,segments,topRadius=radius) {
   const m=mesh(), h=height/2;
   for(const y of [-h,h]){const r=y<0?radius:topRadius;for(let i=0;i<segments;i++){const a=2*Math.PI*i/segments;addV(m,[r*Math.cos(a),y,r*Math.sin(a)]);}}
