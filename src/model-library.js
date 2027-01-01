@@ -6,7 +6,7 @@ const C = {
 };
 const part = (parts, primitive, name, position, scale, color, extra={}) =>
   parts.push({primitive,name,position,scale,color,...extra});
-const box = (p,n,pos,scale,color,extra={}) => part(p,"cube",n,pos,scale,color,extra);
+const box = (p,n,pos,scale,color,extra={}) => part(p,"cube",n,pos,scale,color,Array.isArray(extra)?{rotation:extra}:extra);
 const cyl = (p,n,pos,scale,color,rotation=[0,0,0],extra={}) =>
   part(p,"cylinder",n,pos,scale,color,{rotation,...extra});
 const sphere = (p,n,pos,scale,color,extra={}) => part(p,"sphere",n,pos,scale,color,extra);
